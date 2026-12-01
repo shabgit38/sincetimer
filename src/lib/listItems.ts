@@ -42,3 +42,23 @@ export function getListItems(metadata: Record<string, unknown>): ListItem[] {
 
   return sortListItems(items);
 }
+
+export function createFreshListItems(items: ListItem[]): ListItem[] {
+  return items.map((item) => ({
+    ...item,
+    id: globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+    completed: false,
+  }));
+}
+
+export function formatListCycleNotes(items: ListItem[]): string {
+  if (items.length === 0) return "Completed empty list cycle.";
+  const completed = items.filter((item) => item.completed).map((item) => item.text);
+  const remaining = items.filter((item) => !item.completed).map((item) => item.text);
+  const parts = [
+    `List cycle: ${completed.length} of ${items.length} completed`,
+  ];
+  if (completed.length > 0) parts.push(`Completed: ${completed.join(", ")}`);
+  if (remaining.length > 0) parts.push(`Remaining: ${remaining.join(", ")}`);
+  return parts.join(". ");
+}

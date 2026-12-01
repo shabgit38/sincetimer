@@ -223,7 +223,8 @@ export default function AddEntry() {
   const returnPath = isPlan ? "/goals" : "/";
   const isReading = normalizedCategory === "reading";
   const isList = normalizedCategory === "list";
-  const hasRepeatInterval = isRoutine || isHealthRecord;
+  const isRecurringList = isList;
+  const hasRepeatInterval = isRoutine || isRecurringList || isHealthRecord;
   const hasCost = isPurchase || isSubscription;
   const titleLabel = isGoal
     ? "Goal Name"
@@ -472,7 +473,7 @@ export default function AddEntry() {
   );
 
   useEffect(() => {
-    if (!isRoutine || !entryDate) return;
+    if ((!isRoutine && !isRecurringList) || !entryDate) return;
     if (repeatUnit === "date") return;
     if (repeatUnit === "weekdays") {
       const nextDate = getNextRecurrenceDate(entryDate, { mode: "weekdays", interval: 1, weekdays: routineWeekdays });
@@ -492,7 +493,7 @@ export default function AddEntry() {
     const mode = repeatUnit === "months" ? "months" : repeatUnit === "weeks" ? "custom" : "days";
     const nextDate = getNextRecurrenceDate(entryDate, { mode, interval: parsed, weekdays: [] });
     setNextDueDate(nextDate?.toISOString().slice(0, 10) ?? "");
-  }, [entryDate, isRoutine, repeatIntervalDays, repeatUnit, routineDayOfMonth, routineWeekdays]);
+  }, [entryDate, isRoutine, isRecurringList, repeatIntervalDays, repeatUnit, routineDayOfMonth, routineWeekdays]);
 
   const relatedEntries = useMemo(() => {
     if (!area || !category) return [];
@@ -589,20 +590,20 @@ export default function AddEntry() {
       repeatValue = parsed;
       intervalValue = getRepeatIntervalDays(parsed, repeatUnit);
     }
-    if (isRoutine && repeatUnit === "weekdays" && routineWeekdays.length === 0) {
+    if ((isRoutine || isRecurringList) && repeatUnit === "weekdays" && routineWeekdays.length === 0) {
       setError("Choose at least one day of the week.");
       return;
     }
-    if (isRoutine && (repeatUnit === "days" || repeatUnit === "weeks" || repeatUnit === "months") && !repeatIntervalDays.trim()) {
+    if ((isRoutine || isRecurringList) && (repeatUnit === "days" || repeatUnit === "weeks" || repeatUnit === "months") && !repeatIntervalDays.trim()) {
       setError("Enter a repeat interval.");
       return;
     }
-    if (isRoutine && repeatUnit === "dayOfMonth" && (!Number.isInteger(Number(routineDayOfMonth)) || Number(routineDayOfMonth) < 1 || Number(routineDayOfMonth) > 31)) {
+    if ((isRoutine || isRecurringList) && repeatUnit === "dayOfMonth" && (!Number.isInteger(Number(routineDayOfMonth)) || Number(routineDayOfMonth) < 1 || Number(routineDayOfMonth) > 31)) {
       setError("Choose a day of the month from 1 to 31.");
       return;
     }
-    if (isRoutine && (repeatUnit === "date" || repeatUnit === "weekdays" || repeatUnit === "dayOfMonth") && !nextDueDate) {
-      setError(repeatUnit === "date" ? "Choose a date for this routine." : "Choose a valid recurrence option.");
+    if ((isRoutine || isRecurringList) && (repeatUnit === "date" || repeatUnit === "weekdays" || repeatUnit === "dayOfMonth") && !nextDueDate) {
+      setError(repeatUnit === "date" ? "Choose a date for this recurring entry." : "Choose a valid recurrence option.");
       return;
     }
 
@@ -711,7 +712,7 @@ export default function AddEntry() {
     const subscriptionStartDate = shouldPreserveSubscriptionStartDate
       ? existingEntry!.entry_date
       : entryDate;
-    const routineRecurrence: RecurrenceConfig | null = isRoutine
+    const routineRecurrence: RecurrenceConfig | null = isRoutine || isRecurringList
       ? repeatUnit === "weekdays"
         ? { mode: "weekdays", interval: 1, weekdays: [...routineWeekdays].sort((a, b) => a - b) }
         : repeatUnit === "dayOfMonth"
@@ -734,7 +735,7 @@ export default function AddEntry() {
             ? new Date(nextDueDate).toISOString()
             : null
           : getNextSubscriptionRenewalIso(subscriptionStartDate, getBillingCycle(billingCycle))
-      : isRoutine
+      : isRoutine || isRecurringList
         ? nextDueDate
           ? new Date(nextDueDate).toISOString()
           : null
@@ -758,7 +759,7 @@ export default function AddEntry() {
         repeat_every: hasRepeatInterval ? repeatValue : null,
         repeat_unit: hasRepeatInterval && (repeatValue || repeatUnit === "date") ? repeatUnit : null,
         recurrence_config: routineRecurrence,
-        reminder_before_days: isRoutine || isSubscription ? reminderBeforeValue : null,
+        reminder_before_days: isRoutine || isRecurringList || isSubscription ? reminderBeforeValue : null,
         goal_status: isGoal ? goalStatus : null,
         progress_percent: isGoal ? progressValue : null,
         milestones: isGoal && goalMilestones.trim() ? goalMilestones.trim() : null,
@@ -803,7 +804,7 @@ export default function AddEntry() {
           : {}),
         tags: tagValues,
         favorite,
-        paused_at: isRoutine || isSubscription ? existingEntry?.metadata.paused_at ?? null : null,
+        paused_at: isRoutine || isRecurringList || isSubscription ? existingEntry?.metadata.paused_at ?? null : null,
         currency: hasCost || (isList && listTrackPrices) ? currency : null,
       },
       price: hasCost ? priceValue : null,
@@ -1030,7 +1031,7 @@ export default function AddEntry() {
                 />
               </div>
             ) : null}
-            {hasRepeatInterval && !isRoutine ? (
+            {hasRepeatInterval && !isRoutine && !isRecurringList ? (
               <>
                 {isRoutine ? (
                   <div className="grid gap-2 md:col-span-2">
@@ -1096,7 +1097,7 @@ export default function AddEntry() {
                 ) : null}
               </>
             ) : null}
-            {!isPlan && !isReading && !isRoutine && !isHealthRecord ? (
+            {!isPlan && !isReading && !isRoutine && !isRecurringList && !isHealthRecord ? (
               <div className="grid gap-2 md:col-span-3">
                 <label className="text-sm font-medium text-stone-700 dark:text-stone-200" htmlFor="nextDueDate">
                   {nextDueLabel}
@@ -1200,7 +1201,7 @@ export default function AddEntry() {
             </div>
           ) : null}
 
-          {isRoutine ? (
+          {isRoutine || isRecurringList ? (
             <div className={`${sectionPanelClass} md:grid-cols-2 xl:grid-cols-4`}>
               {repeatUnit === "days" || repeatUnit === "weeks" || repeatUnit === "months" ? (
                 <div className="grid min-w-0 gap-2"><label className="text-sm font-medium text-stone-700 dark:text-stone-200" htmlFor="repeatIntervalDays">Repeat Every</label><input id="repeatIntervalDays" type="number" value={repeatIntervalDays} onChange={(event) => setRepeatIntervalDays(event.target.value)} className={inputClass} min="1" step="1" /></div>

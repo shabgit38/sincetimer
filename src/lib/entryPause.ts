@@ -12,6 +12,9 @@ export function isEntryPaused(metadata: Record<string, unknown>) {
 export function canPauseEntry(entry: Entry) {
   const category = entry.category.trim().toLocaleLowerCase().replace(/[_-]+/g, " ");
   if (category === "subscription") return true;
+  if (category === "list") {
+    return getRoutineRecurrenceConfig(entry.metadata, entry.repeat_interval_days, entry.next_due_date) !== null;
+  }
   return category === "routine" &&
     getRoutineRecurrenceConfig(entry.metadata, entry.repeat_interval_days, entry.next_due_date) !== null;
 }

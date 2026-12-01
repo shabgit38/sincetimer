@@ -673,7 +673,12 @@ export default function EntryDetail() {
         <div className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-white/[0.04]">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs uppercase tracking-[0.2em] text-stone-400">Checklist</p>
-            <p className="text-sm text-stone-500 dark:text-stone-400">{listItems.filter((item) => item.completed).length} of {listItems.length} completed</p>
+            <div className="text-right">
+              <p className="text-sm text-stone-500 dark:text-stone-400">{listItems.filter((item) => item.completed).length} of {listItems.length} completed</p>
+              {entry.repeat_interval_days ? (
+                <p className="mt-1 text-xs text-stone-400">Repeats {formatRoutineCadence(entry).toLocaleLowerCase()}</p>
+              ) : null}
+            </div>
           </div>
           {listTracksPrices ? (
             <div className="mt-4 grid gap-2 sm:grid-cols-3">

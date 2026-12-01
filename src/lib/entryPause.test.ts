@@ -31,6 +31,13 @@ describe("entry pause helpers", () => {
     expect(canPauseEntry(createEntry({ category: "subscription", repeat_interval_days: null, metadata: {} }))).toBe(true);
   });
 
+  it("allows pausing recurring lists", () => {
+    expect(canPauseEntry(createEntry({
+      category: "list",
+      metadata: { recurrence_config: { mode: "days", interval: 7, weekdays: [] } },
+    }))).toBe(true);
+  });
+
   it("recognizes pause metadata and shifts the due date by the paused duration on resume", () => {
     const entry = createEntry({
       metadata: {

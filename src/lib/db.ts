@@ -2,6 +2,7 @@ import { supabase } from './supabase';
 import { canPauseEntry, getPauseUpdates, isEntryPaused } from './entryPause';
 import { getBillingCycle, getNextSubscriptionDueDate, getSubscriptionRenewalType } from './subscriptions';
 import { getNextRecurrenceDate, getRoutineRecurrenceConfig, toIsoDate } from '@/lib/recurrence';
+import { createFreshListItems, formatListCycleNotes, getListItems } from '@/lib/listItems';
 import type { AppSetting, Entry, EntryOption, EntryPayload, HistoryItem } from '@/types/entry';
 
 const defaultAreaNames = ['home', 'work', 'personal', 'health'];
@@ -65,6 +66,10 @@ function normalizeCategory(value: string) {
 
 function isSubscriptionEntry(entry: Entry) {
   return normalizeCategory(entry.category) === 'subscription';
+}
+
+function isListEntry(entry: Entry) {
+  return normalizeCategory(entry.category) === 'list';
 }
 
 function getNextDueDateForLog(entry: Entry, loggedAt: Date) {
@@ -369,14 +374,17 @@ export async function logEntryAgain(
 ): Promise<void> {
   const history = await getHistoryForEntry(entry.id);
   const isSubscription = isSubscriptionEntry(entry);
+  const isList = isListEntry(entry);
   const isPaused = isEntryPaused(entry.metadata);
   const latestLogDate = getLatestLogDate(entry, history);
   const shouldPromoteLog = loggedAt >= latestLogDate;
-  const historyDate = isSubscription ? loggedAt : shouldPromoteLog ? new Date(entry.entry_date) : loggedAt;
+  const historyDate = isSubscription || isList ? loggedAt : shouldPromoteLog ? new Date(entry.entry_date) : loggedAt;
   const shouldInsertHistory = isSubscription
     ? !hasHistoryForDay(history, historyDate)
-    : (!shouldPromoteLog || historyDate.getTime() !== loggedAt.getTime()) && !hasHistoryForDate(history, historyDate);
-  const nextEntryDate = isSubscription || !shouldPromoteLog ? new Date(entry.entry_date) : loggedAt;
+    : isList
+      ? !hasHistoryForDay(history, historyDate)
+      : (!shouldPromoteLog || historyDate.getTime() !== loggedAt.getTime()) && !hasHistoryForDate(history, historyDate);
+  const nextEntryDate = isSubscription || isList || !shouldPromoteLog ? new Date(entry.entry_date) : loggedAt;
   const nextCompletedCount = isSubscription
     ? getSubscriptionCompletedCount(entry, history, shouldInsertHistory ? historyDate : undefined)
     : getCompletedCountForLog(history, nextEntryDate, shouldInsertHistory ? historyDate : undefined);
@@ -384,12 +392,15 @@ export async function logEntryAgain(
   const existingSubscriptionLog = isSubscription ? findHistoryForDay(history, historyDate) : null;
   const logPrice = typeof options.price === 'number' ? options.price : isSubscription ? entry.price : null;
   const logCurrency = typeof options.currency === 'string' ? options.currency : isSubscription ? String(entry.metadata.currency ?? '') || null : null;
+  const listItems = isList ? getListItems(entry.metadata) : [];
+  const historyNotes = isList ? formatListCycleNotes(listItems) : '';
+  const freshListItems = isList && shouldPromoteLog && shouldInsertHistory ? createFreshListItems(listItems) : null;
 
   if (shouldInsertHistory) {
     await insertHistory({
       entry_id: entry.id,
       logged_date: historyDate.toISOString(),
-      notes: '',
+      notes: historyNotes,
       price: logPrice,
       currency: logCurrency,
     });
@@ -406,6 +417,11 @@ export async function logEntryAgain(
           ...(!isPaused ? { next_due_date: getNextDueDateForLog(entry, loggedAt) } : {}),
           price: logPrice,
         }
+      : isList
+      ? {
+          entry_date: shouldPromoteLog ? loggedAt.toISOString() : entry.entry_date,
+          ...(!isPaused && shouldInsertHistory ? { next_due_date: getNextDueDateForLog(entry, loggedAt) } : {}),
+        }
       : shouldPromoteLog
       ? {
           entry_date: loggedAt.toISOString(),
@@ -415,6 +431,7 @@ export async function logEntryAgain(
     metadata: {
       ...entry.metadata,
       completed_count: nextCompletedCount,
+      ...(freshListItems ? { list_items: freshListItems } : {}),
     },
   });
 }
