@@ -473,6 +473,7 @@ export default function AddEntry() {
   );
 
   useEffect(() => {
+    if (isEditing) return;
     if ((!isRoutine && !isRecurringList) || !entryDate) return;
     if (repeatUnit === "date") return;
     if (repeatUnit === "weekdays") {
@@ -493,7 +494,7 @@ export default function AddEntry() {
     const mode = repeatUnit === "months" ? "months" : repeatUnit === "weeks" ? "custom" : "days";
     const nextDate = getNextRecurrenceDate(entryDate, { mode, interval: parsed, weekdays: [] });
     setNextDueDate(nextDate?.toISOString().slice(0, 10) ?? "");
-  }, [entryDate, isRoutine, isRecurringList, repeatIntervalDays, repeatUnit, routineDayOfMonth, routineWeekdays]);
+  }, [entryDate, isEditing, isRoutine, isRecurringList, repeatIntervalDays, repeatUnit, routineDayOfMonth, routineWeekdays]);
 
   const relatedEntries = useMemo(() => {
     if (!area || !category) return [];
@@ -1214,7 +1215,7 @@ export default function AddEntry() {
                 <div className="grid min-w-0 gap-2"><label className="text-sm font-medium text-stone-700 dark:text-stone-200" htmlFor="routineDayOfMonth">Day of Month</label><input id="routineDayOfMonth" type="number" value={routineDayOfMonth} onChange={(event) => setRoutineDayOfMonth(event.target.value)} className={inputClass} min="1" max="31" step="1" /></div>
               ) : null}
               <div className="grid min-w-0 gap-2"><label className="text-sm font-medium text-stone-700 dark:text-stone-200" htmlFor="reminderBeforeDays">Reminder Before</label><input id="reminderBeforeDays" type="number" value={reminderBeforeDays} onChange={(event) => setReminderBeforeDays(event.target.value)} className={inputClass} min="0" step="1" /></div>
-              <div className="grid min-w-0 gap-2"><label className="text-sm font-medium text-stone-700 dark:text-stone-200" htmlFor="nextDueDate">{repeatUnit === "date" ? "Specific Date" : "Next Due Date"}</label><input id="nextDueDate" type="date" value={nextDueDate} onChange={(event) => setNextDueDate(event.target.value)} disabled={repeatUnit !== "date"} readOnly={repeatUnit !== "date"} className={inputClass} /></div>
+              <div className="grid min-w-0 gap-2"><label className="text-sm font-medium text-stone-700 dark:text-stone-200" htmlFor="nextDueDate">{repeatUnit === "date" ? "Specific Date" : "Next Due Date"}</label><input id="nextDueDate" type="date" value={nextDueDate} onChange={(event) => setNextDueDate(event.target.value)} className={inputClass} /></div>
             </div>
           ) : null}
 
