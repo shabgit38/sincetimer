@@ -3,6 +3,7 @@ import { canPauseEntry, getPauseUpdates, isEntryPaused } from './entryPause';
 import { getBillingCycle, getNextSubscriptionDueDate, getSubscriptionRenewalType } from './subscriptions';
 import { getNextRecurrenceDate, getRoutineRecurrenceConfig, toIsoDate } from '@/lib/recurrence';
 import { createFreshListItems, formatListCycleNotes, getListItems } from '@/lib/listItems';
+import { addCalendarMonths } from '@/lib/historyRetention';
 import type { AppSetting, Entry, EntryOption, EntryPayload, HistoryItem } from '@/types/entry';
 
 const defaultAreaNames = ['home', 'work', 'personal', 'health'];
@@ -438,21 +439,42 @@ export async function logEntryAgain(
 
 export async function pruneOldHistory(months: number): Promise<void> {
   const userId = await requireUserId();
-  const cutoff = new Date();
-  cutoff.setMonth(cutoff.getMonth() - months);
+  const [{ data: entries, error: entriesError }, { data: logs, error: logsError }] = await Promise.all([
+    supabase.from('entries').select('id, metadata').eq('user_id', userId),
+    supabase.from('entry_logs').select('id, entry_id, logged_date').eq('user_id', userId),
+  ]);
+  if (entriesError) throw entriesError;
+  if (logsError) throw logsError;
 
-  const [{ error: deleteError }, { error: settingsError }] = await Promise.all([
-    supabase
+  const protectedEntryIds = new Set(
+    (entries ?? [])
+      .filter((entry) => (entry.metadata as Record<string, unknown> | null)?.keep_history_forever === true)
+      .map((entry) => entry.id)
+  );
+  const now = new Date();
+  const idsToDelete = (logs ?? [])
+    .filter((log) => !protectedEntryIds.has(log.entry_id))
+    .filter((log) => {
+      const loggedDate = new Date(log.logged_date);
+      const deletionDate = addCalendarMonths(loggedDate, months);
+      const today = new Date(now);
+      today.setHours(0, 0, 0, 0);
+      deletionDate.setHours(0, 0, 0, 0);
+      return deletionDate < today;
+    })
+    .map((log) => log.id);
+
+  if (idsToDelete.length > 0) {
+    const { error: deleteError } = await supabase
       .from('entry_logs')
       .delete()
-      .lt('logged_date', cutoff.toISOString())
-      .eq('user_id', userId),
-    supabase
-      .from('settings')
-      .upsert({ user_id: userId, key: 'history_months', value: months }),
-  ]);
+      .in('id', idsToDelete);
+    if (deleteError) throw deleteError;
+  }
 
-  if (deleteError) throw deleteError;
+  const { error: settingsError } = await supabase
+    .from('settings')
+    .upsert({ user_id: userId, key: 'history_months', value: months });
   if (settingsError) throw settingsError;
 }
 

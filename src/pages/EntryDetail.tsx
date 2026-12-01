@@ -526,6 +526,7 @@ export default function EntryDetail() {
   const tags = getTags(entry.metadata);
   const isFavorite = getBooleanMetadata(entry.metadata, "favorite");
   const completedCount = getNumberMetadata(entry.metadata, "completed_count") ?? 0;
+  const keepHistoryForever = entry.metadata.keep_history_forever === true;
 
   return (
     <section className="space-y-6">
@@ -894,6 +895,10 @@ export default function EntryDetail() {
           <div>
             <p className="text-stone-400">Favorite</p>
             <p className="mt-1 font-semibold text-stone-900">{isFavorite ? "Yes" : "No"}</p>
+          </div>
+          <div>
+            <p className="text-stone-400">History retention</p>
+            <p className="mt-1 font-semibold text-stone-900">{keepHistoryForever ? "Keep forever" : "Use app setting"}</p>
           </div>
         </div>
         {tags.length > 0 ? (

@@ -12,6 +12,7 @@ import {
   getAllEntries,
   getAreas,
   getCategories,
+  getHistoryMonths,
   getHistoryForEntries,
   insertArea,
   insertCategory,
@@ -22,6 +23,7 @@ import {
 } from "@/lib/db";
 import { getAllPlanSessions, getPlanMetrics, updatePlanSessionStatus } from "@/lib/plans";
 import { isPlanEntry } from "@/lib/entryClassification";
+import { getHistoryRetentionWarnings } from "@/lib/historyRetention";
 import type { Entry, EntryOption, HistoryItem } from "@/types/entry";
 import type { PlanEffortLevel, PlanSession, PlanSessionStatus } from "@/types/plan";
 
@@ -1153,6 +1155,7 @@ export default function Dashboard({ searchQuery = "" }: DashboardProps) {
   const navigate = useNavigate();
   const [entries, setEntries] = useState<Entry[]>([]);
   const [historyRecords, setHistoryRecords] = useState<HistoryItem[]>([]);
+  const [historyMonths, setHistoryMonths] = useState(6);
   const [planSessions, setPlanSessions] = useState<PlanSession[]>([]);
   const [latestSubscriptionLogDates, setLatestSubscriptionLogDates] = useState<Record<string, string>>({});
   const [areas, setAreas] = useState<EntryOption[]>([]);
@@ -1184,14 +1187,16 @@ export default function Dashboard({ searchQuery = "" }: DashboardProps) {
     try {
       const entryData = await getAllEntries();
       const entryIds = entryData.map((entry) => entry.id);
-      const [planSessionData, areaData, categoryData, entryHistory] = await Promise.all([
+      const [planSessionData, areaData, categoryData, entryHistory, retentionMonths] = await Promise.all([
         getAllPlanSessions(),
         getAreas(),
         getCategories(),
         getHistoryForEntries(entryIds),
+        getHistoryMonths(),
       ]);
       setEntries(entryData);
       setHistoryRecords(entryHistory);
+      setHistoryMonths(retentionMonths);
       setPlanSessions(planSessionData);
       const latestLogDates = getLatestLogDatesByEntryId(entryHistory);
       setLatestSubscriptionLogDates(latestLogDates);
@@ -1615,6 +1620,16 @@ export default function Dashboard({ searchQuery = "" }: DashboardProps) {
     );
   }, [entries, areaFilter, categoryFilter, sortOption, searchQuery, planSessionsByEntryId]);
 
+  const retentionWarnings = useMemo(
+    () => getHistoryRetentionWarnings(
+      historyRecords,
+      new Set(entries.filter((entry) => entry.metadata.keep_history_forever === true).map((entry) => entry.id)),
+      historyMonths,
+      reviewDate
+    ),
+    [entries, historyMonths, historyRecords, reviewDate]
+  );
+
   const entryGroups = useMemo<EntryGroup[]>(() => {
     const favorites: Entry[] = [];
     const paused: Entry[] = [];
@@ -1746,6 +1761,17 @@ export default function Dashboard({ searchQuery = "" }: DashboardProps) {
       </div>
 
       <div className="order-2 min-w-0 lg:order-1">
+        {retentionWarnings.length > 0 ? (
+          <section className="mb-6 rounded-2xl border border-amber-300 bg-amber-50 p-4 shadow-sm dark:border-amber-400/30 dark:bg-amber-950/20">
+            <h2 className="text-sm font-semibold text-amber-900 dark:text-amber-200">History deletion approaching</h2>
+            <p className="mt-1 text-sm text-amber-800 dark:text-amber-300">
+              {retentionWarnings.length === 1
+                ? "1 logged history record will be deleted"
+                : `${retentionWarnings.length} logged history records will be deleted`}
+              {" "}within the next 3 days unless its entry keeps history forever.
+            </p>
+          </section>
+        ) : null}
         {weeklyReviewWindow ? (
           <section className="mb-6 rounded-2xl border border-stone-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-white/[0.04]">
             <div className="flex flex-wrap items-baseline justify-between gap-2">

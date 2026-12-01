@@ -120,6 +120,20 @@ function getReadingDigestKey(parts: ReturnType<typeof getLocalParts>) {
   return getReminderKeyTimestamp(getLocalDateKey(parts), '05:00');
 }
 
+function addCalendarMonths(dateValue: string, months: number) {
+  const date = new Date(dateValue);
+  if (!Number.isFinite(date.getTime()) || months <= 0) return null;
+  const target = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + months, 1));
+  const lastDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
+  target.setUTCDate(Math.min(date.getUTCDate(), lastDay));
+  target.setUTCHours(date.getUTCHours(), date.getUTCMinutes(), date.getUTCSeconds(), date.getMilliseconds());
+  return target;
+}
+
+function getUtcDateKey(date: Date) {
+  return date.toISOString().slice(0, 10);
+}
+
 function shouldSendReminder(entry: ReminderEntry, timezone: string, now = new Date()) {
   const reminderBeforeDays = getReminderBeforeDays(entry.metadata);
   const reminderDate = getReminderDate(entry.next_due_date, reminderBeforeDays);
@@ -195,6 +209,70 @@ export default async function handler(request: VercelRequest, response: VercelRe
     let skipped = 0;
     const reminderEntries = (entries ?? []) as ReminderEntry[];
 
+    const { data: retentionSettings, error: retentionSettingsError } = await supabase
+      .from('settings')
+      .select('user_id, value')
+      .eq('key', 'history_months')
+      .in('user_id', userIds);
+    if (retentionSettingsError) throw retentionSettingsError;
+
+    const { data: retentionEntries, error: retentionEntriesError } = await supabase
+      .from('entries')
+      .select('id, user_id, metadata')
+      .in('user_id', userIds);
+    if (retentionEntriesError) throw retentionEntriesError;
+
+    const { data: retentionLogs, error: retentionLogsError } = await supabase
+      .from('entry_logs')
+      .select('id, entry_id, user_id, logged_date')
+      .in('user_id', userIds);
+    if (retentionLogsError) throw retentionLogsError;
+
+    const retentionSettingsByUser = new Map(
+      ((retentionSettings ?? []) as Array<{ user_id: string; value: number }>).map((setting) => [setting.user_id, setting.value])
+    );
+    const entriesByUser = (retentionEntries ?? []) as Array<{ id: string; user_id: string; metadata: Record<string, unknown> }>;
+    const protectedEntryIds = new Set(
+      entriesByUser
+        .filter((entry) => entry.metadata?.keep_history_forever === true)
+        .map((entry) => entry.id)
+    );
+    const expiredLogIds: string[] = [];
+    const retentionWarningsByUser = new Map<string, Array<{ entryId: string; deletionDate: string; days: number }>>();
+    const now = new Date();
+    const today = new Date(now);
+    today.setUTCHours(0, 0, 0, 0);
+
+    for (const log of (retentionLogs ?? []) as Array<{ id: string; entry_id: string; user_id: string; logged_date: string }>) {
+      if (protectedEntryIds.has(log.entry_id)) continue;
+      const months = retentionSettingsByUser.get(log.user_id) ?? 6;
+      const deletionDate = addCalendarMonths(log.logged_date, months);
+      if (!deletionDate) continue;
+      const deletionDay = new Date(deletionDate);
+      deletionDay.setUTCHours(0, 0, 0, 0);
+      const daysUntilDeletion = Math.ceil((deletionDay.getTime() - today.getTime()) / 86_400_000);
+
+      if (deletionDay < today) {
+        expiredLogIds.push(log.id);
+      } else if (daysUntilDeletion >= 0 && daysUntilDeletion <= 3) {
+        const warnings = retentionWarningsByUser.get(log.user_id) ?? [];
+        warnings.push({
+          entryId: log.entry_id,
+          deletionDate: getUtcDateKey(deletionDate),
+          days: daysUntilDeletion,
+        });
+        retentionWarningsByUser.set(log.user_id, warnings);
+      }
+    }
+
+    if (expiredLogIds.length > 0) {
+      const { error: retentionDeleteError } = await supabase
+        .from('entry_logs')
+        .delete()
+        .in('id', expiredLogIds);
+      if (retentionDeleteError) throw retentionDeleteError;
+    }
+
     const { data: readingEntries, error: readingError } = await supabase
       .from('entries')
       .select('id, user_id, title, metadata')
@@ -213,6 +291,48 @@ export default async function handler(request: VercelRequest, response: VercelRe
     for (const subscription of activeSubscriptions) {
       const timezone = subscription.timezone || 'UTC';
       const userEntries = reminderEntries.filter((entry) => entry.user_id === subscription.user_id);
+      const retentionWarnings = retentionWarningsByUser.get(subscription.user_id) ?? [];
+
+      for (const warning of retentionWarnings) {
+        const reminderAt = `${warning.deletionDate}T09:00:00.000Z`;
+        const { data: existingRetentionDelivery, error: retentionDeliveryError } = await supabase
+          .from('reminder_deliveries')
+          .select('id')
+          .eq('entry_id', warning.entryId)
+          .eq('push_subscription_id', subscription.id)
+          .eq('reminder_at', reminderAt)
+          .maybeSingle();
+        if (retentionDeliveryError) throw retentionDeliveryError;
+        if (existingRetentionDelivery) continue;
+
+        try {
+          await webpush.sendNotification(
+            subscription.subscription,
+            JSON.stringify({
+              title: 'History deletion approaching',
+              body: `History may be deleted ${warning.days === 0 ? 'today' : `in ${warning.days} day${warning.days === 1 ? '' : 's'}`}. Review this entry if you want to keep it.`,
+              url: `/entry/${warning.entryId}`,
+            })
+          );
+          await supabase.from('reminder_deliveries').insert({
+            user_id: subscription.user_id,
+            entry_id: warning.entryId,
+            push_subscription_id: subscription.id,
+            reminder_at: reminderAt,
+          });
+          sent += 1;
+        } catch (sendError) {
+          const statusCode =
+            typeof sendError === 'object' && sendError !== null && 'statusCode' in sendError
+              ? Number((sendError as { statusCode?: number }).statusCode)
+              : null;
+          if (statusCode === 404 || statusCode === 410) {
+            await supabase.from('push_subscriptions').delete().eq('id', subscription.id);
+          } else {
+            console.error(sendError);
+          }
+        }
+      }
 
       for (const entry of userEntries) {
         if (typeof entry.metadata?.paused_at === 'string') {

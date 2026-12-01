@@ -200,6 +200,7 @@ export default function AddEntry() {
   const [hospital, setHospital] = useState("");
   const [tags, setTags] = useState("");
   const [favorite, setFavorite] = useState(false);
+  const [keepHistoryForever, setKeepHistoryForever] = useState(false);
   const [price, setPrice] = useState("");
   const [currency, setCurrency] = useState<CurrencyCode>("INR");
   const [notes, setNotes] = useState("");
@@ -435,6 +436,7 @@ export default function AddEntry() {
           setHospital(typeof entry.metadata.hospital === "string" ? entry.metadata.hospital : "");
           setTags(Array.isArray(entry.metadata.tags) ? entry.metadata.tags.filter((tag) => typeof tag === "string").join(", ") : "");
           setFavorite(entry.metadata.favorite === true);
+          setKeepHistoryForever(entry.metadata.keep_history_forever === true);
           setPrice(entry.price !== null ? String(entry.price) : "");
           setCurrency(getCurrencyCode(entry.metadata.currency));
           setNotes(entry.notes ?? "");
@@ -805,6 +807,7 @@ export default function AddEntry() {
           : {}),
         tags: tagValues,
         favorite,
+        keep_history_forever: keepHistoryForever,
         paused_at: isRoutine || isRecurringList || isSubscription ? existingEntry?.metadata.paused_at ?? null : null,
         currency: hasCost || (isList && listTrackPrices) ? currency : null,
       },
@@ -1721,6 +1724,15 @@ export default function AddEntry() {
                   type="checkbox"
                   checked={favorite}
                   onChange={(event) => setFavorite(event.target.checked)}
+                  className="h-4 w-4"
+                />
+              </label>
+              <label className="flex items-center justify-between gap-3 rounded-xl border border-stone-300 bg-white px-4 py-3 dark:border-white/15 dark:bg-white/[0.04]">
+                <span className="text-sm font-medium text-stone-700 dark:text-stone-200">Keep history forever</span>
+                <input
+                  type="checkbox"
+                  checked={keepHistoryForever}
+                  onChange={(event) => setKeepHistoryForever(event.target.checked)}
                   className="h-4 w-4"
                 />
               </label>
