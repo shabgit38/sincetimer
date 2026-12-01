@@ -253,8 +253,8 @@ export default function App() {
       <main className="mx-auto w-full max-w-[1520px] px-6 py-10 sm:px-8 lg:px-10">
         <Routes>
           <Route path="/" element={<Dashboard searchQuery={searchQuery} />} />
-          <Route path="/add" element={<AddEntry />} />
-          <Route path="/edit/:id" element={<AddEntry />} />
+          <Route path="/add" element={<AddEntry key={`${location.pathname}${location.search}`} />} />
+          <Route path="/edit/:id" element={<AddEntry key={`${location.pathname}${location.search}`} />} />
           <Route path="/entry/:id" element={<EntryDetail />} />
           <Route path="/goals" element={<Plans />} />
           <Route path="/reading" element={<Reading />} />
