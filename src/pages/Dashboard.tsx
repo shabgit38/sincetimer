@@ -1021,13 +1021,15 @@ function ReadingDashboardListItem({
 }
 
 function ReadingDashboardRows({ entries, onOpen, onToggleFavorite, onStatusChange, onSaveNotes, favoriteSavingIds, statusSavingIds, notesSavingIds }: { entries: Entry[]; onOpen: (entry: Entry) => void; onToggleFavorite: (entry: Entry) => void; onStatusChange: (entry: Entry, status: ReadingStatus) => void; onSaveNotes: (entry: Entry, notes: string) => Promise<void>; favoriteSavingIds: Set<string>; statusSavingIds: Set<string>; notesSavingIds: Set<string> }) {
+  const visibleEntries = [...entries].sort(compareReadingEntries).slice(0, 3);
+
   return (
     <div className="p-4">
-      {entries.length === 0 ? (
+      {visibleEntries.length === 0 ? (
         <p className="py-2 text-sm text-stone-500 dark:text-stone-400">No reading items.</p>
       ) : (
         <ul className="rounded-xl border border-[#ff8080]/50 bg-white/70 px-4 py-2 shadow-sm dark:border-[#ffb5b2]/35 dark:bg-rose-950/10">
-          {[...entries].sort(compareReadingEntries).map((entry) => (
+          {visibleEntries.map((entry) => (
             <ReadingDashboardListItem
               key={entry.id}
               entry={entry}
