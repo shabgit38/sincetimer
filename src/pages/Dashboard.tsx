@@ -862,7 +862,6 @@ function ReadingDashboardListItem({
   statusSaving: boolean;
   notesSaving: boolean;
 }) {
-  const topic = getStringMetadata(entry, "reading_topic");
   const url = getStringMetadata(entry, "reading_url");
   const status = getReadingStatus(entry);
   const daysSinceReading = getDaysSinceReading(entry);
@@ -893,11 +892,6 @@ function ReadingDashboardListItem({
         <button type="button" className="min-w-0 text-left" onClick={onOpen}>
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <h4 className="line-clamp-1 text-sm font-semibold text-stone-950 dark:text-stone-50">{entry.title}</h4>
-            {topic ? (
-              <span className="inline-flex rounded-full bg-[#ffb5b2]/15 px-2 py-0.5 text-[11px] font-medium text-rose-700 dark:bg-[#ffb5b2]/15 dark:text-rose-100">
-                {topic}
-              </span>
-            ) : null}
           </div>
           {selectedBook ? (
             <p className="mt-1 text-xs text-stone-600 dark:text-stone-300">
