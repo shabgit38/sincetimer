@@ -216,15 +216,15 @@ function ExpensePlanner({ retirementYear }: { retirementYear: number }) {
 
       <section className="overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm dark:border-white/10 dark:bg-white/[0.04]">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1550px] border-collapse text-sm">
-            <thead className="bg-stone-50 text-left text-xs uppercase tracking-wide text-stone-500 dark:bg-stone-900 dark:text-stone-400">
+          <table className="w-max border-collapse text-sm">
+            <thead className="whitespace-nowrap bg-stone-50 text-left text-xs uppercase tracking-wide text-stone-500 dark:bg-stone-900 dark:text-stone-400">
               <tr>
                 <th className="px-3 py-2">Expense name / category</th>
-                <th className="px-3 py-2">Amount</th>
+                <th className="px-3 py-2 text-right">Amount</th>
                 <th className="px-3 py-2">Frequency</th>
-                <th className="px-3 py-2">Monthly equivalent</th>
+                <th className="px-3 py-2 text-right">Monthly equivalent</th>
                 <th className="px-3 py-2 text-right">Inflation %</th>
-                <th className="px-3 py-2">Monthly at {retirementYear}</th>
+                <th className="px-3 py-2 text-right">Monthly at {retirementYear}</th>
                 <th className="px-3 py-2">Expense type</th>
                 <th className="px-3 py-2 text-center">Active?</th>
                 <th className="px-3 py-2">Notes</th>
@@ -279,14 +279,14 @@ function ExpensePlanner({ retirementYear }: { retirementYear: number }) {
                         </div>
                       )}
                     </td>
-                    <td className="px-3 py-2">
+                    <td className="px-3 py-2 text-right">
                       {isEditing ? (
                         <input
                           aria-label="Amount"
                           type="number"
                           min="0"
                           step="100"
-                          className={`${inputClass} w-32 text-right`}
+                          className={`${inputClass} w-28 text-right`}
                           value={Number.isFinite(row.monthlyAmount) ? row.monthlyAmount : ""}
                           onChange={(event) => {
                             const value = event.currentTarget.valueAsNumber;
@@ -299,7 +299,7 @@ function ExpensePlanner({ retirementYear }: { retirementYear: number }) {
                       {isEditing ? (
                         <select
                           aria-label="Frequency"
-                          className={`${inputClass} w-32`}
+                          className={`${inputClass} w-28`}
                           value={row.frequency}
                           onChange={(event) => updateDraft("frequency", event.currentTarget.value as ExpenseFrequency)}
                         >
@@ -307,7 +307,7 @@ function ExpensePlanner({ retirementYear }: { retirementYear: number }) {
                         </select>
                       ) : formatLabel(expense.frequency)}
                     </td>
-                    <td className="px-3 py-2">
+                    <td className="px-3 py-2 text-right">
                       {validMonthlyEquivalent === null ? "—" : formatMoney(validMonthlyEquivalent)}
                     </td>
                     <td className="px-3 py-2 text-right">
@@ -317,7 +317,7 @@ function ExpensePlanner({ retirementYear }: { retirementYear: number }) {
                           type="number"
                           min="0"
                           step="0.1"
-                          className={`${inputClass} w-24 text-right`}
+                          className={`${inputClass} w-20 text-right`}
                           value={Number.isFinite(row.inflationRate) ? row.inflationRate : ""}
                           onChange={(event) => {
                             const value = event.currentTarget.valueAsNumber;
@@ -336,7 +336,7 @@ function ExpensePlanner({ retirementYear }: { retirementYear: number }) {
                         {isEditing ? (
                           <select
                             aria-label="Expense type"
-                            className={`${inputClass} w-36`}
+                            className={`${inputClass} w-32`}
                             value={row.expenseType}
                             onChange={(event) => {
                               const expenseType = event.currentTarget.value as ExpenseType;
@@ -364,11 +364,11 @@ function ExpensePlanner({ retirementYear }: { retirementYear: number }) {
                       {isEditing ? (
                         <input
                           aria-label="Notes"
-                          className={`${inputClass} w-40`}
+                          className={`${inputClass} w-36`}
                           value={row.notes}
                           onChange={(event) => updateDraft("notes", event.currentTarget.value)}
                         />
-                      ) : <span className="block max-w-40 truncate" title={expense.notes}>{expense.notes || "—"}</span>}
+                      ) : <span className="block max-w-36 truncate" title={expense.notes}>{expense.notes || "—"}</span>}
                     </td>
                     <td className="px-3 py-2">
                       {isEditing ? (
