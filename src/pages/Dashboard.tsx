@@ -669,17 +669,10 @@ function CompactDashboardListItem({
             <span className="rounded-xl border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
               {goalMetrics.completionRate}% · {goalMetrics.completed}/{goalMetrics.total}
             </span>
-          ) : completedCount > 0 && !isPurchase ? (
-            <>
-              {accent === "neutral" && latestCompletedDate ? (
-                <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-200">
-                  Completed · {formatCompletedDate(latestCompletedDate)}
-                </span>
-              ) : null}
-              <span className="rounded-full bg-stone-100 px-2 py-0.5 font-medium text-stone-500 dark:bg-white/[0.06] dark:text-stone-400">
-                {completedCount} done
-              </span>
-            </>
+          ) : completedCount > 0 && !isPurchase && accent === "neutral" && latestCompletedDate ? (
+            <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-200">
+              Completed · {formatCompletedDate(latestCompletedDate)}
+            </span>
           ) : null}
           {isPurchase && entry.price !== null ? (
             <span className="rounded-full bg-stone-100 px-2 py-0.5 font-medium text-stone-600 dark:bg-white/[0.06] dark:text-stone-300">
@@ -1100,9 +1093,11 @@ function EntrySection({
       >
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="text-base font-semibold tracking-tight text-stone-950 dark:text-stone-50">{group.title}</h3>
-          <span className={`rounded-full border border-stone-200 px-2.5 py-0.5 text-xs font-semibold text-stone-600 ${tone.count} ${purpleDarkCount}`}>
-            {group.entries.length}
-          </span>
+          {isReadingSection ? null : (
+            <span className={`rounded-full border border-stone-200 px-2.5 py-0.5 text-xs font-semibold text-stone-600 ${tone.count} ${purpleDarkCount}`}>
+              {group.entries.length}
+            </span>
+          )}
         </div>
         <ChevronDown className={`h-4 w-4 shrink-0 text-stone-500 transition ${tone.chevron} ${purpleDarkChevron} ${collapsed ? "" : "rotate-180"}`} />
       </button>
