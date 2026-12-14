@@ -1,6 +1,9 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { Save as SaveIcon } from "lucide-react";
 import ExpensePlanner from "@/components/finplanner/ExpensePlanner";
+import type { CorpusPlannerInputs } from "@/finance/corpusPlannerDefaults";
 import { calculateRequiredSipEstimate } from "@/finance/retirementContributions";
+import { getSavedCorpusPlannerDefaults, saveCorpusPlannerDefaults } from "@/lib/db";
 
 type ProjectionRow = {
   year: number;
@@ -16,24 +19,10 @@ type ProjectionRow = {
   annualExpense: number;
 };
 
-type PlannerInputs = {
-  startYear: number;
-  currentAge: number;
-  retirementAge: number;
-  monthlySip: number;
-  sipStepUpPercent: number;
-  existingCorpus: number;
-  expectedReturnPercent: number;
-  annualLumpsum: number;
-  currentMonthlyExpense: number;
-  inflationPercent: number;
-  withdrawalRatePercent: number;
-};
-
 const inputClass =
   "h-10 rounded-lg border border-stone-300 bg-white px-3 text-sm text-stone-700 focus:border-stone-500 focus:outline-none focus:ring-2 focus:ring-stone-200 dark:border-white/20 dark:bg-stone-900 dark:text-stone-100 dark:focus:border-stone-300 dark:focus:ring-white/10";
 
-const defaultInputs: PlannerInputs = {
+const defaultInputs: CorpusPlannerInputs = {
   startYear: 2025,
   currentAge: 39,
   retirementAge: 58,
@@ -91,7 +80,7 @@ function HeaderCell({ label, help, right = false, className = "" }: { label: str
   );
 }
 
-function calculateProjection(inputs: PlannerInputs, lumpsumOverrides: Record<number, number>): ProjectionRow[] {
+function calculateProjection(inputs: CorpusPlannerInputs, lumpsumOverrides: Record<number, number>): ProjectionRow[] {
   const years = Math.max(0, inputs.retirementAge - inputs.currentAge);
   const annualReturn = inputs.expectedReturnPercent / 100;
   const monthlyReturn = Math.pow(1 + annualReturn, 1 / 12) - 1;
@@ -141,12 +130,14 @@ function Field({
   value,
   onChange,
   suffix,
+  disabled,
 }: {
   label: string;
   help: string;
   value: number;
   onChange: (value: number) => void;
   suffix?: string;
+  disabled?: boolean;
 }) {
   return (
     <label className="grid gap-1.5">
@@ -154,7 +145,8 @@ function Field({
       <div className="flex items-center gap-2">
         <input
           type="number"
-          className={`${inputClass} w-full`}
+          disabled={disabled}
+          className={`${inputClass} w-full disabled:opacity-50`}
           value={value}
           onChange={(event) => onChange(clampNumber(event.target.valueAsNumber, 0))}
         />
@@ -185,9 +177,37 @@ function SummaryCard({ label, help, value, detail, tone = "neutral" }: { label: 
 }
 
 export default function FinPlanner() {
-  const [inputs, setInputs] = useState<PlannerInputs>(defaultInputs);
+  const [inputs, setInputs] = useState<CorpusPlannerInputs>(defaultInputs);
   const [lumpsumOverrides, setLumpsumOverrides] = useState<Record<number, number>>({});
   const [activeTab, setActiveTab] = useState<"expense-budget" | "corpus-planner">("corpus-planner");
+  const [isLoadingDefaults, setIsLoadingDefaults] = useState(true);
+  const [isSavingDefaults, setIsSavingDefaults] = useState(false);
+  const [defaultsError, setDefaultsError] = useState<string | null>(null);
+  const [defaultsStatus, setDefaultsStatus] = useState<string | null>(null);
+  const inputsDisabled = isLoadingDefaults || isSavingDefaults;
+
+  useEffect(() => {
+    let active = true;
+    const loadDefaults = async () => {
+      try {
+        const savedDefaults = await getSavedCorpusPlannerDefaults();
+        if (active && savedDefaults) {
+          setInputs(savedDefaults.inputs);
+          setLumpsumOverrides(savedDefaults.lumpsumOverrides);
+        }
+      } catch (loadError) {
+        console.error(loadError);
+        if (active) setDefaultsError("Unable to load Corpus Planner defaults. Using built-in values.");
+      } finally {
+        if (active) setIsLoadingDefaults(false);
+      }
+    };
+
+    void loadDefaults();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const currentYear = new Date().getFullYear();
   const rows = useMemo(() => calculateProjection(inputs, lumpsumOverrides), [inputs, lumpsumOverrides]);
@@ -219,8 +239,25 @@ export default function FinPlanner() {
     ? "Current-year SIP"
     : `SIP at projection start (${sipEstimate.contributionYear})`;
 
-  const updateInput = (key: keyof PlannerInputs, value: number) => {
+  const updateInput = (key: keyof CorpusPlannerInputs, value: number) => {
     setInputs((current) => ({ ...current, [key]: value }));
+    setDefaultsStatus(null);
+  };
+
+  const saveDefaults = async () => {
+    if (inputsDisabled) return;
+    setIsSavingDefaults(true);
+    setDefaultsError(null);
+    setDefaultsStatus(null);
+    try {
+      await saveCorpusPlannerDefaults({ inputs, lumpsumOverrides });
+      setDefaultsStatus("Corpus Planner inputs and annual lumpsums saved as your defaults.");
+    } catch (saveError) {
+      console.error(saveError);
+      setDefaultsError("Unable to save Corpus Planner defaults.");
+    } finally {
+      setIsSavingDefaults(false);
+    }
   };
 
   return (
@@ -280,26 +317,39 @@ export default function FinPlanner() {
               Plan yearly SIP step-ups, lumpsum additions, and retirement expense needs in one projection.
             </p>
           </div>
-          <div className="rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-600 dark:border-white/10 dark:bg-white/[0.04] dark:text-stone-300">
-            <span className="font-semibold text-stone-950 dark:text-stone-50">{yearsToRetirement}</span> years to retirement
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-sm text-stone-600 dark:border-white/10 dark:bg-white/[0.04] dark:text-stone-300">
+              <span className="font-semibold text-stone-950 dark:text-stone-50">{yearsToRetirement}</span> years to retirement
+            </div>
+            <button
+              type="button"
+              disabled={inputsDisabled}
+              onClick={() => void saveDefaults()}
+              className="inline-flex items-center gap-2 rounded-lg border border-stone-300 px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-50 dark:border-white/20 dark:text-stone-200 dark:hover:bg-white/[0.06]"
+            >
+              <SaveIcon className="h-4 w-4" />
+              {isLoadingDefaults ? "Loading defaults..." : isSavingDefaults ? "Saving defaults..." : "Set as default"}
+            </button>
           </div>
         </div>
+        {defaultsError ? <p role="alert" className="mt-3 text-sm text-rose-700 dark:text-rose-300">{defaultsError}</p> : null}
+        {defaultsStatus ? <p role="status" className="mt-3 text-sm text-emerald-700 dark:text-emerald-300">{defaultsStatus}</p> : null}
       </section>
 
       <section className="grid grid-cols-2 gap-4 lg:grid-cols-[360px_1fr]">
           <aside className="min-w-0 rounded-2xl border border-stone-200 bg-white p-3 shadow-sm sm:p-5 lg:row-span-2 dark:border-white/10 dark:bg-white/[0.04]">
           <h3 className="text-base font-semibold text-stone-950 dark:text-stone-50">Inputs</h3>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
-            <Field label="Start year" help="The first calendar year shown in the projection." value={inputs.startYear} onChange={(value) => updateInput("startYear", value)} />
-            <Field label="Retire at" help="The target retirement age and final projection year." value={inputs.retirementAge} onChange={(value) => updateInput("retirementAge", value)} />
-            <Field label="Monthly SIP" help="The monthly systematic investment in the first year." value={inputs.monthlySip} onChange={(value) => updateInput("monthlySip", value)} />
-            <Field label="SIP step-up" help="The percentage by which Monthly SIP increases each year." value={inputs.sipStepUpPercent} onChange={(value) => updateInput("sipStepUpPercent", value)} suffix="%" />
-            <Field label="Existing corpus" help="Your invested balance at the start; it compounds with future contributions." value={inputs.existingCorpus} onChange={(value) => updateInput("existingCorpus", value)} />
-            <Field label="Expected return" help="Effective annual return (CAGR). The equivalent monthly rate is (1 + annual return)^(1/12) − 1, so monthly compounding matches the entered annual return." value={inputs.expectedReturnPercent} onChange={(value) => updateInput("expectedReturnPercent", value)} suffix="%" />
-            <Field label="Annual lumpsum" help="The default extra yearly investment; each table row can override it." value={inputs.annualLumpsum} onChange={(value) => updateInput("annualLumpsum", value)} />
-            <Field label="Monthly expense" help="Your current monthly living expense before inflation." value={inputs.currentMonthlyExpense} onChange={(value) => updateInput("currentMonthlyExpense", value)} />
-            <Field label="Inflation" help="The annual rate used to increase projected retirement expenses." value={inputs.inflationPercent} onChange={(value) => updateInput("inflationPercent", value)} suffix="%" />
-            <Field label="Withdrawal" help="The annual withdrawal rate used to estimate the target retirement corpus." value={inputs.withdrawalRatePercent} onChange={(value) => updateInput("withdrawalRatePercent", value)} suffix="%" />
+            <Field label="Start year" help="The first calendar year shown in the projection." value={inputs.startYear} onChange={(value) => updateInput("startYear", value)} disabled={inputsDisabled} />
+            <Field label="Retire at" help="The target retirement age and final projection year." value={inputs.retirementAge} onChange={(value) => updateInput("retirementAge", value)} disabled={inputsDisabled} />
+            <Field label="Monthly SIP" help="The monthly systematic investment in the first year." value={inputs.monthlySip} onChange={(value) => updateInput("monthlySip", value)} disabled={inputsDisabled} />
+            <Field label="SIP step-up" help="The percentage by which Monthly SIP increases each year." value={inputs.sipStepUpPercent} onChange={(value) => updateInput("sipStepUpPercent", value)} suffix="%" disabled={inputsDisabled} />
+            <Field label="Existing corpus" help="Your invested balance at the start; it compounds with future contributions." value={inputs.existingCorpus} onChange={(value) => updateInput("existingCorpus", value)} disabled={inputsDisabled} />
+            <Field label="Expected return" help="Effective annual return (CAGR). The equivalent monthly rate is (1 + annual return)^(1/12) − 1, so monthly compounding matches the entered annual return." value={inputs.expectedReturnPercent} onChange={(value) => updateInput("expectedReturnPercent", value)} suffix="%" disabled={inputsDisabled} />
+            <Field label="Annual lumpsum" help="The default extra yearly investment; each table row can override it." value={inputs.annualLumpsum} onChange={(value) => updateInput("annualLumpsum", value)} disabled={inputsDisabled} />
+            <Field label="Monthly expense" help="Your current monthly living expense before inflation." value={inputs.currentMonthlyExpense} onChange={(value) => updateInput("currentMonthlyExpense", value)} disabled={inputsDisabled} />
+            <Field label="Inflation" help="The annual rate used to increase projected retirement expenses." value={inputs.inflationPercent} onChange={(value) => updateInput("inflationPercent", value)} suffix="%" disabled={inputsDisabled} />
+            <Field label="Withdrawal" help="The annual withdrawal rate used to estimate the target retirement corpus." value={inputs.withdrawalRatePercent} onChange={(value) => updateInput("withdrawalRatePercent", value)} suffix="%" disabled={inputsDisabled} />
           </div>
           </aside>
 
@@ -396,11 +446,13 @@ export default function FinPlanner() {
                             type="number"
                             min="0"
                             step="1000"
+                            disabled={inputsDisabled}
                             className="h-8 w-28 rounded-md border border-stone-300 bg-white px-2 text-right text-sm font-medium text-stone-700 outline-none focus:border-stone-500 focus:ring-2 focus:ring-stone-200 dark:border-white/20 dark:bg-stone-900 dark:text-stone-100 dark:focus:border-stone-300 dark:focus:ring-white/10"
                             value={row.annualLumpsum}
                             onChange={(event) => {
                               const value = clampNumber(event.target.valueAsNumber, 0);
                               setLumpsumOverrides((current) => ({ ...current, [row.year]: Math.max(0, value) }));
+                              setDefaultsStatus(null);
                             }}
                             aria-label={`Annual lumpsum for ${row.year}`}
                           />

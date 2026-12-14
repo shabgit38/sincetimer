@@ -6,7 +6,7 @@ FinPlanner is a finance planning screen for goal-based projections. The first go
 
 ##Initial Assumptions
 
-- The first version is frontend-only and does not save scenarios to the database.
+- Corpus Planner inputs and yearly lumpsum overrides can be saved as per-user defaults in Supabase; built-in values remain the fallback until defaults are saved.
 - The page is reachable from the hamburger menu as `FinPlanner`.
 - Retirement is the initial/default goal.
 - The current age is fixed at `39`; the projection starts in `2025` and defaults to retirement at age `58`.
@@ -59,7 +59,7 @@ FinPlanner is a finance planning screen for goal-based projections. The first go
 - Surplus or shortfall is projected corpus at retirement minus target corpus.
 - Required SIP estimates start from the current calendar year (or a future projection start year), using the projected opening corpus and scheduled SIP for that year; future annual lumpsums are excluded.
 - Required SIP estimates use the same Zerodha beginning-of-month monthly-compounding convention.
-- The required-contribution section shows both the required starting SIP when using the selected annual step-up and the alternative required fixed monthly SIP. Both estimates use the existing corpus and exclude annual lumpsums.
+- The required-contribution section shows the scheduled SIP for the current year, the required step-up SIP from the current year, and the alternative fixed monthly SIP. Estimates use the projected opening corpus and exclude future annual lumpsums.
 - Funding ratio is `projected corpus / target corpus * 100`; 100% or more means the target is fully funded.
 - Expected real return accounts for inflation: `((1 + expected return) / (1 + inflation)) - 1`.
 
@@ -70,6 +70,7 @@ FinPlanner is a finance planning screen for goal-based projections. The first go
 - Add a dedicated `FinPlanner` page with:
   - retirement goal heading
   - editable inputs for the start year, retirement age, SIP, returns, expenses, and annual lumpsum
+  - a **Set as default** action that saves all inputs and yearly lumpsum overrides
   - independently editable annual-lumpsum values in the projection table
   - grouped summary cards:
     - **Goal:** target corpus, projected corpus, funding ratio, and projected surplus or shortfall
@@ -87,6 +88,7 @@ FinPlanner is a finance planning screen for goal-based projections. The first go
 - Expense data and CRUD / validation utilities are kept separate from the UI.
 - Expense rows load from per-user Supabase defaults when saved; saving a row (including a new row) or deleting one automatically saves the full list. **Set as default** remains available for other in-memory changes, such as active toggles. Built-in source defaults remain the fallback for users without saved defaults.
 - Apply `supabase-expense-planner-defaults.sql` once in Supabase to create the user-scoped defaults table and row-level access policies.
+- Apply `supabase-corpus-planner-defaults.sql` once in Supabase to create the user-scoped Corpus Planner defaults table and row-level access policies.
 - Saved scenarios for Retirement, House, Education, Travel, and custom goals.
 - Compare multiple return assumptions.
 - Add charts for projected corpus vs target corpus.

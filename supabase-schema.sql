@@ -95,6 +95,12 @@ create table if not exists public.expense_planner_defaults (
   updated_at timestamptz not null default now()
 );
 
+create table if not exists public.corpus_planner_defaults (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  planner jsonb not null default '{}'::jsonb check (jsonb_typeof(planner) = 'object'),
+  updated_at timestamptz not null default now()
+);
+
 create table if not exists public.push_subscriptions (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
@@ -122,6 +128,7 @@ alter table public.entry_logs enable row level security;
 alter table public.plan_sessions enable row level security;
 alter table public.settings enable row level security;
 alter table public.expense_planner_defaults enable row level security;
+alter table public.corpus_planner_defaults enable row level security;
 alter table public.areas enable row level security;
 alter table public.categories enable row level security;
 alter table public.push_subscriptions enable row level security;
@@ -218,6 +225,22 @@ create policy "Users can insert their expense planner defaults"
 drop policy if exists "Users can update their expense planner defaults" on public.expense_planner_defaults;
 create policy "Users can update their expense planner defaults"
   on public.expense_planner_defaults for update
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+drop policy if exists "Users can read their corpus planner defaults" on public.corpus_planner_defaults;
+create policy "Users can read their corpus planner defaults"
+  on public.corpus_planner_defaults for select
+  using (auth.uid() = user_id);
+
+drop policy if exists "Users can insert their corpus planner defaults" on public.corpus_planner_defaults;
+create policy "Users can insert their corpus planner defaults"
+  on public.corpus_planner_defaults for insert
+  with check (auth.uid() = user_id);
+
+drop policy if exists "Users can update their corpus planner defaults" on public.corpus_planner_defaults;
+create policy "Users can update their corpus planner defaults"
+  on public.corpus_planner_defaults for update
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
 

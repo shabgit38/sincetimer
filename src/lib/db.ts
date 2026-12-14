@@ -7,6 +7,8 @@ import { addCalendarMonths } from '@/lib/historyRetention';
 import type { AppSetting, Entry, EntryOption, EntryPayload, HistoryItem } from '@/types/entry';
 import { parseExpenseDefaults } from '@/finance/expenses/expenseData';
 import type { ExpenseItem } from '@/finance/expenses/expenseTypes';
+import { parseCorpusPlannerDefaults } from '@/finance/corpusPlannerDefaults';
+import type { CorpusPlannerDefaults } from '@/finance/corpusPlannerDefaults';
 
 const defaultAreaNames = ['home', 'work', 'personal', 'health'];
 const defaultCategoryNames = [
@@ -512,6 +514,32 @@ export async function saveExpenseDefaults(expenses: readonly ExpenseItem[]): Pro
     .upsert({
       user_id: userId,
       expenses: validExpenses,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: 'user_id' });
+
+  if (error) throw error;
+}
+
+export async function getSavedCorpusPlannerDefaults(): Promise<CorpusPlannerDefaults | null> {
+  const userId = await requireUserId();
+  const { data, error } = await supabase
+    .from('corpus_planner_defaults')
+    .select('planner')
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  if (error) throw error;
+  return data ? parseCorpusPlannerDefaults(data.planner) : null;
+}
+
+export async function saveCorpusPlannerDefaults(defaults: CorpusPlannerDefaults): Promise<void> {
+  const userId = await requireUserId();
+  const planner = parseCorpusPlannerDefaults(defaults);
+  const { error } = await supabase
+    .from('corpus_planner_defaults')
+    .upsert({
+      user_id: userId,
+      planner,
       updated_at: new Date().toISOString(),
     }, { onConflict: 'user_id' });
 
