@@ -8,7 +8,12 @@ import {
   validateExpense,
 } from "@/finance/expenses/expenseData";
 import { createDefaultExpenses } from "@/finance/expenses/defaultExpenses";
-import { calculateCurrentBudget, calculateExpenseAmounts } from "@/finance/expenses/expenseCalculations";
+import {
+  calculateCurrentBudget,
+  calculateExpenseAmounts,
+  calculateExpenseTypeMonthlyTotals,
+  projectExpenseFromCurrentAmount,
+} from "@/finance/expenses/expenseCalculations";
 import { getSavedExpenseDefaults, saveExpenseDefaults } from "@/lib/db";
 import {
   EXPENSE_CATEGORIES,
@@ -43,7 +48,7 @@ function formatLabel(value: string) {
   return value.charAt(0).toUpperCase() + value.slice(1);
 }
 
-function ExpensePlanner() {
+function ExpensePlanner({ retirementYear }: { retirementYear: number }) {
   const [expenses, setExpenses] = useState<ExpenseItem[]>(() => createDefaultExpenses(currentYear));
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<ExpenseItem | null>(null);
@@ -53,6 +58,10 @@ function ExpensePlanner() {
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const budget = useMemo(() => calculateCurrentBudget(expenses, currentYear), [expenses]);
+  const expenseTypeTotals = useMemo(
+    () => calculateExpenseTypeMonthlyTotals(expenses, currentYear, retirementYear),
+    [expenses, retirementYear],
+  );
 
   useEffect(() => {
     let active = true;
@@ -207,13 +216,15 @@ function ExpensePlanner() {
 
       <section className="overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm dark:border-white/10 dark:bg-white/[0.04]">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1250px] border-collapse text-sm">
+          <table className="w-full min-w-[1550px] border-collapse text-sm">
             <thead className="bg-stone-50 text-left text-xs uppercase tracking-wide text-stone-500 dark:bg-stone-900 dark:text-stone-400">
               <tr>
                 <th className="px-3 py-2">Expense name / category</th>
                 <th className="px-3 py-2">Amount</th>
                 <th className="px-3 py-2">Frequency</th>
                 <th className="px-3 py-2">Monthly equivalent</th>
+                <th className="px-3 py-2 text-right">Inflation %</th>
+                <th className="px-3 py-2">Monthly at {retirementYear}</th>
                 <th className="px-3 py-2">Expense type</th>
                 <th className="px-3 py-2 text-center">Active?</th>
                 <th className="px-3 py-2">Notes</th>
@@ -228,6 +239,16 @@ function ExpensePlanner() {
                 const monthlyEquivalent = row.monthlyAmount * occurrencesPerYear[row.frequency] / 12;
                 const validMonthlyEquivalent = Number.isFinite(monthlyEquivalent) && monthlyEquivalent >= 0
                   ? monthlyEquivalent
+                  : null;
+                const annualAmount = row.monthlyAmount * occurrencesPerYear[row.frequency];
+                const inflationFactor = (1 + row.inflationRate / 100) ** Math.max(0, retirementYear - currentYear);
+                const hasValidProjectionInput =
+                  validateExpense(row) === null &&
+                  Number.isFinite(annualAmount) &&
+                  Number.isFinite(inflationFactor) &&
+                  Number.isFinite(annualAmount * inflationFactor);
+                const retirementProjection = hasValidProjectionInput
+                  ? projectExpenseFromCurrentAmount(row, retirementYear, currentYear)
                   : null;
 
                 return (
@@ -288,6 +309,27 @@ function ExpensePlanner() {
                     </td>
                     <td className="px-3 py-2">
                       {validMonthlyEquivalent === null ? "—" : formatMoney(validMonthlyEquivalent)}
+                    </td>
+                    <td className="px-3 py-2 text-right">
+                      {isEditing ? (
+                        <input
+                          aria-label={`${row.name || "Expense"} inflation rate`}
+                          type="number"
+                          min="0"
+                          step="0.1"
+                          className={`${inputClass} w-24 text-right`}
+                          value={Number.isFinite(row.inflationRate) ? row.inflationRate : ""}
+                          onChange={(event) => {
+                            const value = event.currentTarget.valueAsNumber;
+                            if (Number.isFinite(value)) updateDraft("inflationRate", value);
+                          }}
+                        />
+                      ) : `${expense.inflationRate}%`}
+                    </td>
+                    <td className="px-3 py-2 text-right">
+                      {retirementProjection
+                        ? formatMoney(retirementProjection.projectedMonthlyAmount)
+                        : "—"}
                     </td>
                     <td className="px-3 py-2">
                       <div>
@@ -363,7 +405,7 @@ function ExpensePlanner() {
                 );
               })}
               {expenses.length === 0 ? (
-                <tr><td colSpan={8} className="px-4 py-8 text-center text-sm text-stone-500">No expenses yet. Add one to begin.</td></tr>
+                <tr><td colSpan={10} className="px-4 py-8 text-center text-sm text-stone-500">No expenses yet. Add one to begin.</td></tr>
               ) : null}
             </tbody>
           </table>
@@ -383,6 +425,44 @@ function ExpensePlanner() {
           <h3 className="text-xs font-medium uppercase tracking-wide text-stone-500 dark:text-stone-400">Total monthly cash outflow</h3>
           <p className="mt-1 text-lg font-semibold text-stone-950 dark:text-stone-50">{formatMoney(budget.totalCurrentExpense.monthlyAmount)}</p>
         </article>
+      </section>
+
+      <section aria-label="Monthly totals by expense type" className="overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm dark:border-white/10 dark:bg-white/[0.04]">
+        <div className="border-b border-stone-200 px-4 py-3 dark:border-white/10">
+          <h3 className="text-sm font-semibold text-stone-950 dark:text-stone-50">Monthly totals by expense type</h3>
+          <p className="mt-1 text-xs text-stone-500 dark:text-stone-400">
+            Inflated from the current amount using each row&apos;s rate through {retirementYear}.
+          </p>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[620px] border-collapse text-sm">
+            <thead className="bg-stone-50 text-left text-xs uppercase tracking-wide text-stone-500 dark:bg-stone-900 dark:text-stone-400">
+              <tr>
+                <th className="px-3 py-2">Expense type</th>
+                <th className="px-3 py-2 text-right">Current monthly equivalent</th>
+                <th className="px-3 py-2 text-right">Monthly at {retirementYear}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {expenseTypeTotals.map((totals) => (
+                <tr key={totals.expenseType} className="border-t border-stone-100 dark:border-white/10">
+                  <td className="px-3 py-2">{formatLabel(totals.expenseType)}</td>
+                  <td className="px-3 py-2 text-right">{formatMoney(totals.current.monthlyAmount)}</td>
+                  <td className="px-3 py-2 text-right">{formatMoney(totals.projected.monthlyAmount)}</td>
+                </tr>
+              ))}
+              <tr className="border-t border-stone-200 font-semibold dark:border-white/20">
+                <td className="px-3 py-2">All expense types</td>
+                <td className="px-3 py-2 text-right">
+                  {formatMoney(expenseTypeTotals.reduce((total, item) => total + item.current.monthlyAmount, 0))}
+                </td>
+                <td className="px-3 py-2 text-right">
+                  {formatMoney(expenseTypeTotals.reduce((total, item) => total + item.projected.monthlyAmount, 0))}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </section>
     </div>
   );

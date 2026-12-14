@@ -57,7 +57,8 @@ FinPlanner is a finance planning screen for goal-based projections. The first go
 - Monthly expense is current monthly expense inflated for each row's starting age; annual expense is monthly expense multiplied by 12.
 - Retirement expense is inflated through the full number of years to retirement, and retirement target corpus is that annual expense divided by withdrawal rate.
 - Surplus or shortfall is projected corpus at retirement minus target corpus.
-- Required SIP estimation uses the same Zerodha beginning-of-month monthly-compounding convention.
+- Required SIP estimates start from the current calendar year (or a future projection start year), using the projected opening corpus and scheduled SIP for that year; future annual lumpsums are excluded.
+- Required SIP estimates use the same Zerodha beginning-of-month monthly-compounding convention.
 - The required-contribution section shows both the required starting SIP when using the selected annual step-up and the alternative required fixed monthly SIP. Both estimates use the existing corpus and exclude annual lumpsums.
 - Funding ratio is `projected corpus / target corpus * 100`; 100% or more means the target is fully funded.
 - Expected real return accounts for inflation: `((1 + expected return) / (1 + inflation)) - 1`.
@@ -78,14 +79,14 @@ FinPlanner is a finance planning screen for goal-based projections. The first go
 
 ## Follow-ups
 
-- The Expense Planner has editable custom expense names alongside supported categories, frequencies, expense types, and active flags. Rows excluded from retirement are labeled beneath their expense type. Essential totals are derived solely from the **Essential** expense type.
+- The Expense Planner has editable custom expense names alongside supported categories, frequencies, per-row inflation rates, expense types, and active flags. Rows excluded from retirement are labeled beneath their expense type. Essential totals are derived solely from the **Essential** expense type.
 - Expense **Amount** is entered per occurrence; the static **Monthly equivalent** is calculated from amount and frequency.
+- The Expense Planner shows each row's inflation-adjusted monthly equivalent at the Corpus Planner's retirement year and summarizes current and projected monthly totals by expense type.
 - Saved rows created before the separate essential checkbox was removed are normalized on load: previously checked rows become type **Essential**, and the legacy checkbox field is omitted from subsequent saves.
 - Monthly living expenses, monthly investments, and total monthly cash outflow are calculated separately; SIP and lumpsum contributions remain classified as investments.
 - Expense data and CRUD / validation utilities are kept separate from the UI.
 - Expense rows load from per-user Supabase defaults when saved; saving a row (including a new row) or deleting one automatically saves the full list. **Set as default** remains available for other in-memory changes, such as active toggles. Built-in source defaults remain the fallback for users without saved defaults.
 - Apply `supabase-expense-planner-defaults.sql` once in Supabase to create the user-scoped defaults table and row-level access policies.
-- Future-value, inflation, and retirement projections for expense entries are intentionally not part of the current Expense Planner phase.
 - Saved scenarios for Retirement, House, Education, Travel, and custom goals.
 - Compare multiple return assumptions.
 - Add charts for projected corpus vs target corpus.

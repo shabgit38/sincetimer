@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import ExpensePlanner from "@/components/finplanner/ExpensePlanner";
+import { calculateRequiredSipEstimate } from "@/finance/retirementContributions";
 
 type ProjectionRow = {
   year: number;
@@ -134,45 +135,6 @@ function calculateProjection(inputs: PlannerInputs, lumpsumOverrides: Record<num
   });
 }
 
-function calculateMonthlySipForTarget(target: number, existingCorpus: number, years: number, annualReturnPercent: number) {
-  const months = Math.max(1, years * 12);
-  const annualReturn = annualReturnPercent / 100;
-  const monthlyReturn = Math.pow(1 + annualReturn, 1 / 12) - 1;
-  const futureExistingCorpus = existingCorpus * (1 + monthlyReturn) ** months;
-  const gap = Math.max(0, target - futureExistingCorpus);
-  if (gap === 0) return 0;
-  if (monthlyReturn === 0) return gap / months;
-  return (gap * monthlyReturn) / (((1 + monthlyReturn) ** months - 1) * (1 + monthlyReturn));
-}
-
-function calculateStartingSipForTarget(
-  target: number,
-  existingCorpus: number,
-  years: number,
-  annualReturnPercent: number,
-  annualStepUpPercent: number
-) {
-  if (years <= 0) return 0;
-
-  const annualReturn = annualReturnPercent / 100;
-  const monthlyReturn = Math.pow(1 + annualReturn, 1 / 12) - 1;
-  const annualStepUp = annualStepUpPercent / 100;
-  const months = years * 12;
-  const corpusGrowthFactor = (1 + monthlyReturn) ** 12;
-  const futureExistingCorpus = existingCorpus * (1 + monthlyReturn) ** months;
-  const gap = Math.max(0, target - futureExistingCorpus);
-  if (gap === 0) return 0;
-
-  const oneYearSipFactor = monthlyReturn === 0
-    ? 12
-    : (((1 + monthlyReturn) ** 12 - 1) / monthlyReturn) * (1 + monthlyReturn);
-  const startingSipFutureValueFactor = Array.from({ length: years }, (_, index) =>
-    (1 + annualStepUp) ** index * oneYearSipFactor * corpusGrowthFactor ** (years - index - 1)
-  ).reduce((total, factor) => total + factor, 0);
-
-  return startingSipFutureValueFactor > 0 ? gap / startingSipFutureValueFactor : 0;
-}
-
 function Field({
   label,
   help,
@@ -227,9 +189,11 @@ export default function FinPlanner() {
   const [lumpsumOverrides, setLumpsumOverrides] = useState<Record<number, number>>({});
   const [activeTab, setActiveTab] = useState<"expense-budget" | "corpus-planner">("corpus-planner");
 
+  const currentYear = new Date().getFullYear();
   const rows = useMemo(() => calculateProjection(inputs, lumpsumOverrides), [inputs, lumpsumOverrides]);
   const finalRow = rows.at(-1);
   const yearsToRetirement = Math.max(0, inputs.retirementAge - inputs.currentAge);
+  const retirementYear = inputs.startYear + rows.length;
   const monthlyExpenseAtRetirement = inputs.currentMonthlyExpense * (1 + inputs.inflationPercent / 100) ** yearsToRetirement;
   const annualExpenseAtRetirement = monthlyExpenseAtRetirement * 12;
   const targetCorpus = annualExpenseAtRetirement / Math.max(inputs.withdrawalRatePercent / 100, 0.001);
@@ -240,20 +204,20 @@ export default function FinPlanner() {
   const expectedRealReturnPercent = inflationFactor > 0
     ? ((1 + inputs.expectedReturnPercent / 100) / inflationFactor - 1) * 100
     : 0;
-  const requiredMonthlySip = calculateMonthlySipForTarget(
+  const sipEstimate = calculateRequiredSipEstimate({
+    projectionRows: rows,
+    startYear: inputs.startYear,
+    currentYear,
+    retirementYear,
+    monthlySip: inputs.monthlySip,
+    sipStepUpPercent: inputs.sipStepUpPercent,
+    existingCorpus: inputs.existingCorpus,
     targetCorpus,
-    inputs.existingCorpus,
-    yearsToRetirement,
-    inputs.expectedReturnPercent
-  );
-  const requiredStartingSip = calculateStartingSipForTarget(
-    targetCorpus,
-    inputs.existingCorpus,
-    yearsToRetirement,
-    inputs.expectedReturnPercent,
-    inputs.sipStepUpPercent
-  );
-  const startingSipGap = Math.max(0, requiredStartingSip - inputs.monthlySip);
+    expectedReturnPercent: inputs.expectedReturnPercent,
+  });
+  const sipReferenceLabel = sipEstimate.contributionYear === currentYear
+    ? "Current-year SIP"
+    : `SIP at projection start (${sipEstimate.contributionYear})`;
 
   const updateInput = (key: keyof PlannerInputs, value: number) => {
     setInputs((current) => ({ ...current, [key]: value }));
@@ -299,7 +263,7 @@ export default function FinPlanner() {
         hidden={activeTab !== "expense-budget"}
         className="rounded-2xl border border-stone-200 bg-white p-3 shadow-sm sm:p-5 dark:border-white/10 dark:bg-white/[0.04]"
       >
-        <ExpensePlanner />
+        <ExpensePlanner retirementYear={retirementYear} />
       </section>
 
       <div
@@ -353,15 +317,23 @@ export default function FinPlanner() {
             <section className="rounded-2xl border border-stone-200 bg-stone-50/70 p-4 dark:border-white/10 dark:bg-white/[0.025]">
               <h3 className="text-sm font-semibold uppercase tracking-[0.16em] text-stone-500 dark:text-stone-400">Required contribution</h3>
               <div className="mt-3 grid gap-3 md:grid-cols-3">
-                <SummaryCard label="Current SIP" help="The monthly SIP entered for the first projection year." value={`${formatInr(inputs.monthlySip)}/month`} />
                 <SummaryCard
-                  label={`Required starting SIP with ${inputs.sipStepUpPercent}% annual step-up`}
-                  help="Starting monthly SIP needed to reach the target when it increases by the selected SIP step-up each year. Uses beginning-of-month SIPs and the Existing Corpus; excludes annual lumpsums."
-                  value={`${formatInr(requiredStartingSip)}/month`}
-                  detail={`Gap today: ${formatInr(startingSipGap)}/month`}
+                  label={sipReferenceLabel}
+                  help={`Scheduled monthly SIP for ${sipEstimate.contributionYear}, after applying the selected annual step-up from the projection start.`}
+                  value={`${formatInr(sipEstimate.scheduledMonthlySip)}/month`}
+                />
+                <SummaryCard
+                  label={`Required SIP from ${sipEstimate.contributionYear} with ${inputs.sipStepUpPercent}% annual step-up`}
+                  help={`Monthly SIP needed from ${sipEstimate.contributionYear} onward, increasing by the selected annual step-up. Uses the projected opening corpus for that year and excludes future annual lumpsums.`}
+                  value={`${formatInr(sipEstimate.requiredStepUpSip)}/month`}
+                  detail={`Gap vs scheduled SIP: ${formatInr(sipEstimate.gap)}/month`}
                   tone="good"
                 />
-                <SummaryCard label="OR fixed SIP required" help="Monthly SIP needed if it never increases. Uses beginning-of-month SIPs and the Existing Corpus; excludes annual step-ups and lumpsums." value={`${formatInr(requiredMonthlySip)}/month`} />
+                <SummaryCard
+                  label={`OR fixed SIP from ${sipEstimate.contributionYear}`}
+                  help={`Monthly SIP needed from ${sipEstimate.contributionYear} onward if it never increases. Uses the projected opening corpus for that year and excludes future annual lumpsums.`}
+                  value={`${formatInr(sipEstimate.requiredFixedSip)}/month`}
+                />
               </div>
             </section>
 
@@ -399,7 +371,7 @@ export default function FinPlanner() {
                 <tbody>
                   {rows.map((row, index) => {
                     const isMilestone = row.age === inputs.retirementAge || index === 0 || index % 5 === 0;
-                    const isCurrentYear = row.year === new Date().getFullYear();
+                    const isCurrentYear = row.year === currentYear;
                     const stickyCellBackground = isMilestone && !isCurrentYear
                       ? "bg-emerald-50/70 dark:bg-emerald-950/20"
                       : "bg-white dark:bg-stone-950";

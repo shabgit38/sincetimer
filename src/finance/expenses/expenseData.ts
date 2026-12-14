@@ -93,6 +93,9 @@ export function validateExpense(expense: ExpenseItem): string | null {
   if (!Number.isFinite(expense.monthlyAmount) || expense.monthlyAmount < 0) {
     return "Amount must be a valid non-negative number.";
   }
+  if (!Number.isFinite(expense.inflationRate) || expense.inflationRate < 0) {
+    return "Inflation must be a valid non-negative percentage.";
+  }
   if (!EXPENSE_CATEGORIES.some((category) => category === expense.category)) {
     return "Choose a supported category.";
   }

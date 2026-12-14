@@ -6,8 +6,15 @@ import type {
   ExpenseTotals,
   FutureExpenseProjection,
   ProjectedExpense,
+  ExpenseType,
 } from "./expenseTypes";
 import { EXPENSE_FREQUENCIES, EXPENSE_TYPES } from "./expenseTypes";
+
+export interface ExpenseTypeMonthlyTotals {
+  expenseType: ExpenseType;
+  current: ExpenseTotals;
+  projected: ExpenseTotals;
+}
 
 const occurrencesPerYear: Record<ExpenseFrequency, number> = {
   monthly: 12,
@@ -95,6 +102,14 @@ export function projectExpenseToYear(
   };
 }
 
+export function projectExpenseFromCurrentAmount(
+  expense: ExpenseItem,
+  targetYear: number,
+  baseYear: number,
+): ProjectedExpense | null {
+  return projectExpenseToYear({ ...expense, projectionBaseAmount: undefined }, targetYear, baseYear);
+}
+
 export function createEmptyExpenseTotals(): ExpenseTotals {
   return { monthlyAmount: 0, annualAmount: 0 };
 }
@@ -108,6 +123,39 @@ export function addExpenseAmounts(total: ExpenseTotals, amounts: ExpenseAmounts)
     throw new RangeError("Expense total exceeds the supported numeric range.");
   }
   return result;
+}
+
+export function calculateExpenseTypeMonthlyTotals(
+  expenses: readonly ExpenseItem[],
+  currentYear: number,
+  targetYear: number,
+): ExpenseTypeMonthlyTotals[] {
+  const totals = EXPENSE_TYPES.map((expenseType) => ({
+    expenseType,
+    current: createEmptyExpenseTotals(),
+    projected: createEmptyExpenseTotals(),
+  }));
+
+  for (const expense of expenses) {
+    const typeTotals = totals.find((item) => item.expenseType === expense.expenseType);
+    if (!typeTotals) {
+      throw new RangeError(`Expense "${expense.name}" has an unsupported expense type.`);
+    }
+
+    if (isExpenseActiveInYear(expense, currentYear)) {
+      typeTotals.current = addExpenseAmounts(typeTotals.current, calculateExpenseAmounts(expense));
+    }
+
+    const projectedExpense = projectExpenseFromCurrentAmount(expense, targetYear, currentYear);
+    if (projectedExpense) {
+      typeTotals.projected = addExpenseAmounts(typeTotals.projected, {
+        monthlyAmount: projectedExpense.projectedMonthlyAmount,
+        annualAmount: projectedExpense.projectedAnnualAmount,
+      });
+    }
+  }
+
+  return totals;
 }
 
 export function calculateCurrentBudget(expenses: readonly ExpenseItem[], currentYear: number): CurrentBudgetSummary {

@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   calculateCurrentBudget,
   calculateExpenseAmounts,
+  calculateExpenseTypeMonthlyTotals,
   calculateFutureExpenseProjection,
   calculateMonthlySurplus,
+  projectExpenseFromCurrentAmount,
   projectExpenseToYear,
 } from "./expenseCalculations";
 import { calculateRequiredRetirementCorpus, calculateRetirementExpenses } from "./retirementCalculations";
@@ -135,6 +137,38 @@ describe("expense calculations", () => {
     );
 
     expect(projected?.projectedAnnualAmount).toBeCloseTo(12000 * 1.1);
+  });
+
+  it("projects current amounts using the row inflation rate and groups totals by expense type", () => {
+    const expenses = [
+      expense({
+        frequency: "quarterly",
+        monthlyAmount: 3000,
+        projectionBaseAmount: 5000,
+        inflationRate: 10,
+        startYear: 2026,
+      }),
+      expense({
+        id: "health",
+        category: "Health",
+        expenseType: "health",
+        monthlyAmount: 1200,
+        frequency: "annual",
+        inflationRate: 5,
+        startYear: 2026,
+      }),
+    ];
+
+    const projected = projectExpenseFromCurrentAmount(expenses[0], 2028, 2026);
+    const totals = calculateExpenseTypeMonthlyTotals(expenses, 2026, 2028);
+    const essentialTotals = totals.find(({ expenseType }) => expenseType === "essential");
+    const healthTotals = totals.find(({ expenseType }) => expenseType === "health");
+
+    expect(projected?.projectedMonthlyAmount).toBeCloseTo(1210);
+    expect(essentialTotals?.current.monthlyAmount).toBe(1000);
+    expect(essentialTotals?.projected.monthlyAmount).toBeCloseTo(1210);
+    expect(healthTotals?.current.monthlyAmount).toBe(100);
+    expect(healthTotals?.projected.monthlyAmount).toBeCloseTo(110.25);
   });
 
   it("calculates future totals and investment contributions separately", () => {

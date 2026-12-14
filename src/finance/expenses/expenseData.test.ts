@@ -54,6 +54,11 @@ describe("expense data utilities", () => {
     expect(validateExpense(expense({ monthlyAmount: Number.POSITIVE_INFINITY }))).toMatch(/non-negative/);
   });
 
+  it("requires a finite, non-negative inflation rate", () => {
+    expect(validateExpense(expense({ inflationRate: -1 }))).toMatch(/[Ii]nflation/);
+    expect(validateExpense(expense({ inflationRate: Number.NaN }))).toMatch(/[Ii]nflation/);
+  });
+
   it("requires a supported category, frequency, and type", () => {
     expect(validateExpense(expense({ name: " " }))).toMatch(/name/);
     expect(validateExpense(expense({ category: " " as ExpenseItem["category"] }))).toMatch(/category/);
