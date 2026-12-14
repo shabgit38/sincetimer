@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { Pencil, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Pencil, Save as SaveIcon, Trash2 } from "lucide-react";
 import {
   addExpense,
   createExpenseItem,
@@ -9,6 +9,7 @@ import {
 } from "@/finance/expenses/expenseData";
 import { createDefaultExpenses } from "@/finance/expenses/defaultExpenses";
 import { calculateCurrentBudget, calculateExpenseAmounts } from "@/finance/expenses/expenseCalculations";
+import { getSavedExpenseDefaults, saveExpenseDefaults } from "@/lib/db";
 import {
   EXPENSE_CATEGORIES,
   EXPENSE_FREQUENCIES,
@@ -47,8 +48,30 @@ function ExpensePlanner() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<ExpenseItem | null>(null);
   const [isNewExpense, setIsNewExpense] = useState(false);
+  const [isLoadingDefaults, setIsLoadingDefaults] = useState(true);
+  const [isSavingDefaults, setIsSavingDefaults] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
   const budget = useMemo(() => calculateCurrentBudget(expenses, currentYear), [expenses]);
+
+  useEffect(() => {
+    let active = true;
+    const loadDefaults = async () => {
+      try {
+        const savedDefaults = await getSavedExpenseDefaults();
+        if (active && savedDefaults) setExpenses(savedDefaults);
+      } catch (loadError) {
+        console.error(loadError);
+        if (active) setError("Unable to load saved expense defaults. Showing built-in defaults.");
+      } finally {
+        if (active) setIsLoadingDefaults(false);
+      }
+    };
+    void loadDefaults();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const beginAdd = () => {
     const expense = createExpenseItem(crypto.randomUUID(), currentYear);
@@ -57,6 +80,7 @@ function ExpensePlanner() {
     setDraft(expense);
     setIsNewExpense(true);
     setError(null);
+    setStatus(null);
   };
 
   const beginEdit = (expense: ExpenseItem) => {
@@ -64,6 +88,7 @@ function ExpensePlanner() {
     setDraft({ ...expense });
     setIsNewExpense(false);
     setError(null);
+    setStatus(null);
   };
 
   const cancelEdit = () => {
@@ -126,6 +151,7 @@ function ExpensePlanner() {
 
   const removeExpense = (expenseId: string) => {
     setExpenses((current) => deleteExpense(current, expenseId));
+    setStatus(null);
     if (editingId === expenseId) {
       setEditingId(null);
       setDraft(null);
@@ -136,23 +162,53 @@ function ExpensePlanner() {
 
   const toggleActive = (expense: ExpenseItem) => {
     setExpenses((current) => updateExpense(current, { ...expense, active: !expense.active }));
+    setStatus(null);
+  };
+
+  const saveDefaults = async () => {
+    if (isLoadingDefaults || isSavingDefaults || editingId !== null) return;
+    setIsSavingDefaults(true);
+    setError(null);
+    setStatus(null);
+    try {
+      await saveExpenseDefaults(expenses);
+      setStatus("Current expense rows saved as your defaults.");
+    } catch (saveError) {
+      console.error(saveError);
+      setError("Unable to save expense defaults.");
+    } finally {
+      setIsSavingDefaults(false);
+    }
   };
 
   return (
     <div className="space-y-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-xl font-semibold text-stone-950 dark:text-stone-50">Expense Planner</h2>
-        <button
-          type="button"
-          disabled={editingId !== null}
-          onClick={beginAdd}
-          className="rounded-lg bg-stone-950 px-3 py-2 text-sm font-medium text-white hover:bg-stone-800 disabled:opacity-50 dark:bg-stone-100 dark:text-stone-950 dark:hover:bg-white"
-        >
-          Add expense
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            disabled={isLoadingDefaults || isSavingDefaults || editingId !== null}
+            onClick={() => void saveDefaults()}
+            className="inline-flex items-center gap-2 rounded-lg border border-stone-300 px-3 py-2 text-sm font-medium text-stone-700 hover:bg-stone-50 disabled:opacity-50 dark:border-white/20 dark:text-stone-200 dark:hover:bg-white/[0.06]"
+          >
+            <SaveIcon className="h-4 w-4" />
+            {isSavingDefaults ? "Saving defaults..." : "Set as default"}
+          </button>
+          <button
+            type="button"
+            disabled={isLoadingDefaults || isSavingDefaults || editingId !== null}
+            onClick={beginAdd}
+            className="rounded-lg bg-stone-950 px-3 py-2 text-sm font-medium text-white hover:bg-stone-800 disabled:opacity-50 dark:bg-stone-100 dark:text-stone-950 dark:hover:bg-white"
+          >
+            Add expense
+          </button>
+        </div>
       </header>
 
-      {error && editingId ? <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">{error}</p> : null}
+      {error ? <p role="alert" className="text-sm text-rose-700 dark:text-rose-300">{error}</p> : null}
+      {status ? <p role="status" className="text-sm text-emerald-700 dark:text-emerald-300">{status}</p> : null}
+      {isLoadingDefaults ? <p className="text-sm text-stone-500 dark:text-stone-400">Loading saved expense defaults...</p> : null}
 
       <section className="overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm dark:border-white/10 dark:bg-white/[0.04]">
         <div className="overflow-x-auto">
@@ -258,7 +314,7 @@ function ExpensePlanner() {
                         aria-label={`${expense.category} active`}
                         type="checkbox"
                         checked={expense.active}
-                        disabled={isEditing}
+                        disabled={isEditing || isLoadingDefaults || isSavingDefaults}
                         onChange={() => toggleActive(expense)}
                       />
                     </td>
@@ -282,7 +338,7 @@ function ExpensePlanner() {
                         <div className="flex gap-1">
                           <button
                             type="button"
-                            disabled={editingId !== null}
+                            disabled={editingId !== null || isLoadingDefaults || isSavingDefaults}
                             onClick={() => beginEdit(expense)}
                             className="grid h-7 w-7 place-items-center rounded-md text-sky-700 hover:bg-sky-50 disabled:opacity-50 dark:text-sky-200 dark:hover:bg-sky-400/10"
                             aria-label={`Edit ${expense.category}`}
@@ -292,7 +348,7 @@ function ExpensePlanner() {
                           </button>
                           <button
                             type="button"
-                            disabled={editingId !== null}
+                            disabled={editingId !== null || isLoadingDefaults || isSavingDefaults}
                             onClick={() => removeExpense(expense.id)}
                             className="grid h-7 w-7 place-items-center rounded-md text-rose-700 hover:bg-rose-50 disabled:opacity-50 dark:text-rose-200 dark:hover:bg-rose-400/10"
                             aria-label={`Delete ${expense.category}`}

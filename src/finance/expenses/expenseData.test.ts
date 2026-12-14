@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   addExpense,
   deleteExpense,
+  parseExpenseDefaults,
   updateExpense,
   validateExpense,
 } from "./expenseData";
@@ -60,6 +61,12 @@ describe("expense data utilities", () => {
     expect(validateExpense(expense({ frequency: "weekly" as ExpenseItem["frequency"] }))).toMatch(/frequency/);
     expect(validateExpense(expense({ expenseType: "other" as ExpenseItem["expenseType"] }))).toMatch(/type/);
     expect(validateExpense(expense())).toBeNull();
+  });
+
+  it("loads saved defaults only when the stored expense rows are valid", () => {
+    expect(parseExpenseDefaults([expense()])).toEqual([expense()]);
+    expect(() => parseExpenseDefaults({})).toThrow("not a list");
+    expect(() => parseExpenseDefaults([{ ...expense(), monthlyAmount: Number.NaN }])).toThrow("is invalid");
   });
 
   it("separates monthly expenses, investments, and total cash outflow", () => {

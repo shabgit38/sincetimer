@@ -3,7 +3,7 @@ import {
   EXPENSE_FREQUENCIES,
   EXPENSE_TYPES,
 } from "./expenseTypes";
-import type { ExpenseItem } from "./expenseTypes";
+import type { ExpenseCategory, ExpenseFrequency, ExpenseItem, ExpenseType } from "./expenseTypes";
 
 export function createExpenseItem(id: string, startYear: number): ExpenseItem {
   return {
@@ -20,6 +20,65 @@ export function createExpenseItem(id: string, startYear: number): ExpenseItem {
     notes: "",
     active: true,
   };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isExpenseItem(value: unknown): value is ExpenseItem {
+  if (!isRecord(value)) return false;
+  const optionalNumberIsValid = (key: string) =>
+    value[key] === undefined || (typeof value[key] === "number" && Number.isFinite(value[key]));
+
+  return (
+    typeof value.id === "string" &&
+    value.id.length > 0 &&
+    typeof value.name === "string" &&
+    value.name.trim().length > 0 &&
+    EXPENSE_CATEGORIES.includes(value.category as ExpenseCategory) &&
+    typeof value.monthlyAmount === "number" &&
+    Number.isFinite(value.monthlyAmount) &&
+    value.monthlyAmount >= 0 &&
+    EXPENSE_FREQUENCIES.includes(value.frequency as ExpenseFrequency) &&
+    optionalNumberIsValid("annualAmount") &&
+    (value.annualAmount === undefined || (typeof value.annualAmount === "number" && value.annualAmount >= 0)) &&
+    optionalNumberIsValid("projectionBaseAmount") &&
+    (value.projectionBaseAmount === undefined || (typeof value.projectionBaseAmount === "number" && value.projectionBaseAmount >= 0)) &&
+    typeof value.inflationRate === "number" &&
+    Number.isFinite(value.inflationRate) &&
+    value.inflationRate >= 0 &&
+    EXPENSE_TYPES.includes(value.expenseType as ExpenseType) &&
+    typeof value.essential === "boolean" &&
+    typeof value.retirementIncluded === "boolean" &&
+    typeof value.startYear === "number" &&
+    Number.isInteger(value.startYear) &&
+    optionalNumberIsValid("endYear") &&
+    (value.endYear === undefined ||
+      (typeof value.endYear === "number" && Number.isInteger(value.endYear) && value.endYear >= value.startYear)) &&
+    typeof value.notes === "string" &&
+    typeof value.active === "boolean"
+  );
+}
+
+export function parseExpenseDefaults(value: unknown): ExpenseItem[] {
+  if (!Array.isArray(value)) {
+    throw new Error("Saved expense defaults are not a list.");
+  }
+
+  const expenses: ExpenseItem[] = [];
+  const ids = new Set<string>();
+  for (const [index, expense] of value.entries()) {
+    if (!isExpenseItem(expense)) {
+      throw new Error(`Saved expense default ${index + 1} is invalid.`);
+    }
+    if (ids.has(expense.id)) {
+      throw new Error(`Saved expense defaults contain a duplicate id: ${expense.id}.`);
+    }
+    ids.add(expense.id);
+    expenses.push({ ...expense });
+  }
+  return expenses;
 }
 
 export function validateExpense(expense: ExpenseItem): string | null {

@@ -5,6 +5,8 @@ import { getNextRecurrenceDate, getRoutineRecurrenceConfig, toIsoDate } from '@/
 import { createFreshListItems, formatListCycleNotes, getListItems } from '@/lib/listItems';
 import { addCalendarMonths } from '@/lib/historyRetention';
 import type { AppSetting, Entry, EntryOption, EntryPayload, HistoryItem } from '@/types/entry';
+import { parseExpenseDefaults } from '@/finance/expenses/expenseData';
+import type { ExpenseItem } from '@/finance/expenses/expenseTypes';
 
 const defaultAreaNames = ['home', 'work', 'personal', 'health'];
 const defaultCategoryNames = [
@@ -488,4 +490,30 @@ export async function getHistoryMonths(): Promise<number> {
   if (error) throw error;
   const record = data as AppSetting | null;
   return record?.value ?? 6;
+}
+
+export async function getSavedExpenseDefaults(): Promise<ExpenseItem[] | null> {
+  const userId = await requireUserId();
+  const { data, error } = await supabase
+    .from('expense_planner_defaults')
+    .select('expenses')
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  if (error) throw error;
+  return data ? parseExpenseDefaults(data.expenses) : null;
+}
+
+export async function saveExpenseDefaults(expenses: readonly ExpenseItem[]): Promise<void> {
+  const userId = await requireUserId();
+  const validExpenses = parseExpenseDefaults(expenses);
+  const { error } = await supabase
+    .from('expense_planner_defaults')
+    .upsert({
+      user_id: userId,
+      expenses: validExpenses,
+      updated_at: new Date().toISOString(),
+    }, { onConflict: 'user_id' });
+
+  if (error) throw error;
 }

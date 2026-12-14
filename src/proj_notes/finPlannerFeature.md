@@ -80,7 +80,9 @@ FinPlanner is a finance planning screen for goal-based projections. The first go
 
 - The Expense Planner now has an editable expense table with the supported categories, frequencies, expense types, and essential / retirement / active flags.
 - Monthly living expenses, monthly investments, and total monthly cash outflow are calculated separately; SIP and lumpsum contributions remain classified as investments.
-- Expense data and CRUD / validation utilities are kept separate from the UI. Edits currently remain in page state and are not persisted.
+- Expense data and CRUD / validation utilities are kept separate from the UI.
+- Expense rows load from per-user Supabase defaults when saved; the explicit **Set as default** action saves the current rows, while built-in source defaults remain the fallback for users without saved defaults.
+- Apply `supabase-expense-planner-defaults.sql` once in Supabase to create the user-scoped defaults table and row-level access policies.
 - Future-value, inflation, and retirement projections for expense entries are intentionally not part of the current Expense Planner phase.
 - Saved scenarios for Retirement, House, Education, Travel, and custom goals.
 - Compare multiple return assumptions.
