@@ -435,9 +435,18 @@ function compareEntryAreaCategoryTitle(a: Entry, b: Entry) {
 }
 
 function compareReadingEntries(a: Entry, b: Entry) {
+  const topicCompare = getStringMetadata(a, "reading_topic")
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLocaleLowerCase()
+    .localeCompare(
+      getStringMetadata(b, "reading_topic").trim().replace(/\s+/g, " ").toLocaleLowerCase()
+    );
+  if (topicCompare !== 0) return topicCompare;
   return (
     getReadingStatusRank(a) - getReadingStatusRank(b) ||
-    getStringMetadata(a, "reading_topic").localeCompare(getStringMetadata(b, "reading_topic")) ||
+    (getNumberMetadata(a, "reading_priority") || Number.POSITIVE_INFINITY) -
+      (getNumberMetadata(b, "reading_priority") || Number.POSITIVE_INFINITY) ||
     compareEntryAreaCategoryTitle(a, b)
   );
 }
@@ -1011,36 +1020,27 @@ function ReadingDashboardListItem({
   );
 }
 
-function ReadingDashboardColumns({ entries, onOpen, onToggleFavorite, onStatusChange, onSaveNotes, favoriteSavingIds, statusSavingIds, notesSavingIds }: { entries: Entry[]; onOpen: (entry: Entry) => void; onToggleFavorite: (entry: Entry) => void; onStatusChange: (entry: Entry, status: ReadingStatus) => void; onSaveNotes: (entry: Entry, notes: string) => Promise<void>; favoriteSavingIds: Set<string>; statusSavingIds: Set<string>; notesSavingIds: Set<string> }) {
-  const sortReading = (items: Entry[]) =>
-    [...items].sort((a, b) => {
-      const statusCompare = getReadingStatusRank(a) - getReadingStatusRank(b);
-      if (statusCompare !== 0) return statusCompare;
-      const priorityA = getNumberMetadata(a, "reading_priority") || Number.POSITIVE_INFINITY;
-      const priorityB = getNumberMetadata(b, "reading_priority") || Number.POSITIVE_INFINITY;
-      return priorityA - priorityB;
-    });
-  const notes = sortReading(entries.filter((entry) => !getStringMetadata(entry, "reading_url"))).slice(0, 3);
-  const links = sortReading(entries.filter((entry) => getStringMetadata(entry, "reading_url"))).slice(0, 3);
-
-  const renderColumn = (items: Entry[], empty: string) => (
-    <section className="rounded-xl border border-[#ff8080]/50 bg-white/70 px-4 py-2 shadow-sm dark:border-[#ffb5b2]/35 dark:bg-rose-950/10">
-      {items.length === 0 ? (
-        <p className="py-2 text-sm text-stone-500 dark:text-stone-400">{empty}</p>
+function ReadingDashboardRows({ entries, onOpen, onToggleFavorite, onStatusChange, onSaveNotes, favoriteSavingIds, statusSavingIds, notesSavingIds }: { entries: Entry[]; onOpen: (entry: Entry) => void; onToggleFavorite: (entry: Entry) => void; onStatusChange: (entry: Entry, status: ReadingStatus) => void; onSaveNotes: (entry: Entry, notes: string) => Promise<void>; favoriteSavingIds: Set<string>; statusSavingIds: Set<string>; notesSavingIds: Set<string> }) {
+  return (
+    <div className="p-4">
+      {entries.length === 0 ? (
+        <p className="py-2 text-sm text-stone-500 dark:text-stone-400">No reading items.</p>
       ) : (
-        <ul>
-          {items.map((entry) => (
-            <ReadingDashboardListItem key={entry.id} entry={entry} onOpen={() => onOpen(entry)} onToggleFavorite={() => onToggleFavorite(entry)} onStatusChange={onStatusChange} onSaveNotes={onSaveNotes} statusSaving={statusSavingIds.has(entry.id) || favoriteSavingIds.has(entry.id)} notesSaving={notesSavingIds.has(entry.id)} />
+        <ul className="rounded-xl border border-[#ff8080]/50 bg-white/70 px-4 py-2 shadow-sm dark:border-[#ffb5b2]/35 dark:bg-rose-950/10">
+          {[...entries].sort(compareReadingEntries).map((entry) => (
+            <ReadingDashboardListItem
+              key={entry.id}
+              entry={entry}
+              onOpen={() => onOpen(entry)}
+              onToggleFavorite={() => onToggleFavorite(entry)}
+              onStatusChange={onStatusChange}
+              onSaveNotes={onSaveNotes}
+              statusSaving={statusSavingIds.has(entry.id) || favoriteSavingIds.has(entry.id)}
+              notesSaving={notesSavingIds.has(entry.id)}
+            />
           ))}
         </ul>
       )}
-    </section>
-  );
-
-  return (
-    <div className="grid gap-4 p-4 lg:grid-cols-2">
-      {renderColumn(notes, "No standalone research notes.")}
-      {renderColumn(links, "No linked reading items.")}
     </div>
   );
 }
@@ -1125,7 +1125,7 @@ function EntrySection({
         <ChevronDown className={`h-4 w-4 shrink-0 text-stone-500 transition ${tone.chevron} ${purpleDarkChevron} ${collapsed ? "" : "rotate-180"}`} />
       </button>
       {collapsed ? null : isReadingSection ? (
-        <ReadingDashboardColumns entries={group.entries} onOpen={onOpen} onToggleFavorite={onToggleFavorite} onStatusChange={onSetReadingStatus} onSaveNotes={onSaveReadingNotes} favoriteSavingIds={favoriteSavingIds} statusSavingIds={readingStatusSavingIds} notesSavingIds={readingNotesSavingIds} />
+        <ReadingDashboardRows entries={group.entries} onOpen={onOpen} onToggleFavorite={onToggleFavorite} onStatusChange={onSetReadingStatus} onSaveNotes={onSaveReadingNotes} favoriteSavingIds={favoriteSavingIds} statusSavingIds={readingStatusSavingIds} notesSavingIds={readingNotesSavingIds} />
       ) : (
         <CompactDashboardList
           entries={group.entries}

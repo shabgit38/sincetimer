@@ -10,42 +10,6 @@ function normalizeTopic(value: string) {
   return value.trim().replace(/\s+/g, " ").toLocaleLowerCase();
 }
 
-export function normalizeReadingTopic(value: string) {
-  const topic = value.trim().replace(/\s+/g, " ");
-  return topic ? topic.toLocaleLowerCase() : "general";
-}
-
-export function getReadingTopicTitle(value: string) {
-  const topic = value.trim().replace(/\s+/g, " ");
-  return topic || "General";
-}
-
-export function groupReadingEntriesByTopic<T extends ReadingEntryForImport>(
-  entries: T[]
-): { key: string; title: string; entries: T[] }[] {
-  const groups = new Map<string, { key: string; title: string; entries: T[] }>();
-
-  for (const entry of entries) {
-    const readingTopic = entry.metadata.reading_topic;
-    const rawTopic = typeof readingTopic === "string" ? readingTopic : "";
-    const key = normalizeReadingTopic(rawTopic);
-    const existing = groups.get(key);
-    if (existing) {
-      existing.entries.push(entry);
-    } else {
-      groups.set(key, {
-        key,
-        title: getReadingTopicTitle(rawTopic),
-        entries: [entry],
-      });
-    }
-  }
-
-  return [...groups.values()].sort((a, b) =>
-    a.title.localeCompare(b.title, undefined, { sensitivity: "base" })
-  );
-}
-
 function getTopicTitle(topic: string) {
   return topic.split(/\r?\n/, 1)[0].trim();
 }

@@ -4,7 +4,6 @@ import { useSearchParams } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
 import { deleteEntry, getAllEntries, insertEntry, updateEntry } from "@/lib/db";
-import { groupReadingEntriesByTopic } from "@/lib/readingTopics";
 import type { Entry, EntryPayload } from "@/types/entry";
 
 type ReadingStatus = "to_read" | "reading" | "done";
@@ -28,6 +27,10 @@ const textareaClass =
 
 function normalizeCategory(value: string) {
   return value.trim().toLocaleLowerCase().replace(/[_-]+/g, " ");
+}
+
+function normalizeReadingTopic(value: string) {
+  return value.trim().replace(/\s+/g, " ").toLocaleLowerCase() || "general";
 }
 
 function getStringMetadata(entry: Entry, key: string) {
@@ -378,6 +381,10 @@ export default function Reading() {
   const columns = useMemo(() => {
     const sortReading = (items: Entry[]) =>
       [...items].sort((a, b) => {
+        const topicA = normalizeReadingTopic(getStringMetadata(a, "reading_topic"));
+        const topicB = normalizeReadingTopic(getStringMetadata(b, "reading_topic"));
+        const topicCompare = topicA.localeCompare(topicB, undefined, { sensitivity: "base" });
+        if (topicCompare !== 0) return topicCompare;
         const statusCompare = getReadingStatusRank(getReadingStatus(a)) - getReadingStatusRank(getReadingStatus(b));
         if (statusCompare !== 0) return statusCompare;
         const priorityA = getNumberMetadata(a, "reading_priority") || Number.POSITIVE_INFINITY;
@@ -386,6 +393,10 @@ export default function Reading() {
       });
     const sortDone = (items: Entry[]) =>
       [...items].sort((a, b) => {
+        const topicA = normalizeReadingTopic(getStringMetadata(a, "reading_topic"));
+        const topicB = normalizeReadingTopic(getStringMetadata(b, "reading_topic"));
+        const topicCompare = topicA.localeCompare(topicB, undefined, { sensitivity: "base" });
+        if (topicCompare !== 0) return topicCompare;
         const favoriteCompare = Number(b.metadata.favorite === true) - Number(a.metadata.favorite === true);
         if (favoriteCompare !== 0) return favoriteCompare;
         const completedA = getCompletedDate(a);
@@ -396,16 +407,8 @@ export default function Reading() {
         return new Date(completedA).getTime() - new Date(completedB).getTime();
       });
 
-    const activeEntries = sortReading(
-      entries.filter((entry) => getReadingStatus(entry) !== "done")
-    );
-    const activeTopics = groupReadingEntriesByTopic(activeEntries).map((group) => ({
-      ...group,
-      entries: sortReading(group.entries),
-    }));
-
     return {
-      activeTopics,
+      active: sortReading(entries.filter((entry) => getReadingStatus(entry) !== "done")),
       done: sortDone(entries.filter((entry) => getReadingStatus(entry) === "done")),
     };
   }, [entries]);
@@ -631,53 +634,41 @@ export default function Reading() {
         <>
           <section className="space-y-4 xl:col-span-2">
             <div className="flex items-center gap-2 px-1">
-              <h3 className="text-base font-semibold text-stone-950 dark:text-stone-50">Active topics</h3>
+              <h3 className="text-base font-semibold text-stone-950 dark:text-stone-50">Reading items</h3>
               <span className="rounded-full border border-stone-200 px-2.5 py-0.5 text-xs font-semibold text-stone-600 dark:border-white/10 dark:text-stone-300">
-                {columns.activeTopics.reduce((count, group) => count + group.entries.length, 0)}
+                {columns.active.length}
               </span>
             </div>
-            {columns.activeTopics.length === 0 ? (
+            {columns.active.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-[#ff8080] bg-white p-8 text-sm text-stone-500 dark:border-[#ff8080] dark:bg-white/[0.04]">
                 No active reading items.
               </div>
             ) : (
-              <div className="grid gap-4 lg:grid-cols-2">
-                {columns.activeTopics.map((group) => (
-                  <section key={group.key} className="rounded-2xl border border-[#ff8080] bg-white p-4 shadow-sm dark:border-[#ff8080] dark:bg-white/[0.04]">
-                    <div className="mb-2 flex items-center gap-2">
-                      <h4 className="text-base font-semibold text-stone-950 dark:text-stone-50">{group.title}</h4>
-                      <span className="rounded-full border border-stone-200 px-2.5 py-0.5 text-xs font-semibold text-stone-600 dark:border-white/10 dark:text-stone-300">
-                        {group.entries.length}
-                      </span>
-                    </div>
-                    <ul className="space-y-3">
-                      {group.entries.map((entry) => (
-                        <li key={entry.id} className="space-y-3">
-                          <ReadingListItem
-                            entry={entry}
-                            onStatusChange={handleStatusChange}
-                            onToggleFavorite={handleToggleFavorite}
-                            onDelete={handleDelete}
-                            onStartEdit={startEditing}
-                            statusSaving={savingEntryId === entry.id}
-                            focused={focusedId === entry.id}
-                            itemRef={setItemRef(entry.id)}
-                          />
-                          {editingId === entry.id && editDraft ? (
-                            <ReadingEditForm
-                              draft={editDraft}
-                              saving={savingEntryId === entry.id}
-                              onChange={setEditDraft}
-                              onCancel={cancelEditing}
-                              onSave={() => void handleSaveEdit(entry)}
-                            />
-                          ) : null}
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
+              <ul className="grid gap-3 rounded-2xl border border-[#ff8080] bg-white p-4 shadow-sm dark:border-[#ff8080] dark:bg-white/[0.04]">
+                {columns.active.map((entry) => (
+                  <li key={entry.id} className="space-y-3">
+                    <ReadingListItem
+                      entry={entry}
+                      onStatusChange={handleStatusChange}
+                      onToggleFavorite={handleToggleFavorite}
+                      onDelete={handleDelete}
+                      onStartEdit={startEditing}
+                      statusSaving={savingEntryId === entry.id}
+                      focused={focusedId === entry.id}
+                      itemRef={setItemRef(entry.id)}
+                    />
+                    {editingId === entry.id && editDraft ? (
+                      <ReadingEditForm
+                        draft={editDraft}
+                        saving={savingEntryId === entry.id}
+                        onChange={setEditDraft}
+                        onCancel={cancelEditing}
+                        onSave={() => void handleSaveEdit(entry)}
+                      />
+                    ) : null}
+                  </li>
                 ))}
-              </div>
+              </ul>
             )}
           </section>
 
