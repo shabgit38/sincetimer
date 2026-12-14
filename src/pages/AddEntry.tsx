@@ -749,6 +749,13 @@ export default function AddEntry() {
           : null;
     const payloadArea = area;
     const payloadCategory = isPlan ? getPlanTypeLabel(planType) : category;
+    const historyRetentionChoice = keepHistoryForever
+      ? "forever"
+      : existingEntry?.metadata.keep_history_forever === true
+        ? "app_default"
+        : existingEntry?.metadata.history_retention_choice === "app_default"
+          ? "app_default"
+          : null;
 
     setSaving(true);
     const payload = {
@@ -808,6 +815,7 @@ export default function AddEntry() {
         tags: tagValues,
         favorite,
         keep_history_forever: keepHistoryForever,
+        history_retention_choice: historyRetentionChoice,
         paused_at: isRoutine || isRecurringList || isSubscription ? existingEntry?.metadata.paused_at ?? null : null,
         currency: hasCost || (isList && listTrackPrices) ? currency : null,
       },

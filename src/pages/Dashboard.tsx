@@ -32,6 +32,7 @@ import type { PlanEffortLevel, PlanSession, PlanSessionStatus } from "@/types/pl
 type SortOption = "created" | "overdue" | "area";
 type ManagedKind = "area" | "category";
 type ReadingStatus = "to_read" | "reading" | "done";
+type HistoryRetentionChoice = "app_default" | "forever";
 type WeeklyReviewActivity = {
   id: string;
   title: string;
@@ -285,6 +286,42 @@ function getSectionTone(title: string): SectionTone {
   if (title === "Due soon" || title === "Upcoming") return "soon";
   if (title === "Recently completed") return "recent";
   return "neutral";
+}
+
+function HistoryRetentionControl({
+  entry,
+  saving,
+  onSave,
+}: {
+  entry: Entry;
+  saving: boolean;
+  onSave: (entry: Entry, choice: HistoryRetentionChoice) => void;
+}) {
+  const choice = entry.metadata.history_retention_choice;
+  if (
+    choice === "app_default" ||
+    choice === "forever" ||
+    entry.metadata.keep_history_forever === true
+  ) {
+    return null;
+  }
+
+  return (
+    <select
+      className="h-7 max-w-36 cursor-pointer rounded-lg border border-stone-300 bg-white px-2 text-[11px] text-stone-700 outline-none focus:border-stone-500 focus:ring-2 focus:ring-stone-200 disabled:cursor-wait disabled:opacity-70 dark:border-white/20 dark:bg-stone-900 dark:text-stone-100"
+      value=""
+      disabled={saving}
+      onChange={(event) => {
+        const selected = event.target.value;
+        if (selected === "app_default" || selected === "forever") onSave(entry, selected);
+      }}
+      aria-label={`Set history retention for ${entry.title}`}
+    >
+      <option value="" disabled>Set retention...</option>
+      <option value="app_default">Use app setting</option>
+      <option value="forever">Keep forever</option>
+    </select>
+  );
 }
 
 function getBooleanMetadata(entry: Entry, key: string) {
@@ -567,9 +604,11 @@ function CompactDashboardListItem({
   onDoneDateChange,
   onDonePriceChange,
   onSetPlanSessionStatus,
+  onSetHistoryRetention,
   favoriteSaving,
   entryDoneSaving,
   planSessionSaving,
+  historyRetentionSaving,
   actionExpanded,
   onToggleAction,
   accent = "neutral",
@@ -585,9 +624,11 @@ function CompactDashboardListItem({
   onDoneDateChange: (date: string) => void;
   onDonePriceChange: (price: string) => void;
   onSetPlanSessionStatus: (session: PlanSession, status: PlanSessionStatus, effortLevel?: PlanEffortLevel) => void;
+  onSetHistoryRetention: (entry: Entry, choice: HistoryRetentionChoice) => void;
   favoriteSaving: boolean;
   entryDoneSaving: boolean;
   planSessionSaving: boolean;
+  historyRetentionSaving: boolean;
   actionExpanded: boolean;
   onToggleAction: () => void;
   accent?: SectionTone;
@@ -719,6 +760,11 @@ function CompactDashboardListItem({
           <span className="rounded-full border border-transparent bg-stone-50 px-2 py-0.5 text-[10px] font-medium text-stone-500 dark:border-white/10 dark:bg-white/[0.05] dark:text-stone-400">
             {getEntryAreaCategoryLabel(entry)}
           </span>
+          <HistoryRetentionControl
+            entry={entry}
+            saving={historyRetentionSaving}
+            onSave={onSetHistoryRetention}
+          />
         </div>
       </div>
       {actionExpanded && (due.tone === "overdue" || due.tone === "today") && !isPlan ? (
@@ -770,9 +816,11 @@ function CompactDashboardList({
   onDoneDateChange,
   onDonePriceChange,
   onSetPlanSessionStatus,
+  onSetHistoryRetention,
   favoriteSavingIds,
   entryDoneSavingIds,
   planSessionSavingIds,
+  historyRetentionSavingIds,
   expandedDoneIds,
   onToggleDoneAction,
   accent = "neutral",
@@ -788,9 +836,11 @@ function CompactDashboardList({
   onDoneDateChange: (entryId: string, date: string) => void;
   onDonePriceChange: (entryId: string, price: string) => void;
   onSetPlanSessionStatus: (session: PlanSession, status: PlanSessionStatus, effortLevel?: PlanEffortLevel) => void;
+  onSetHistoryRetention: (entry: Entry, choice: HistoryRetentionChoice) => void;
   favoriteSavingIds: Set<string>;
   entryDoneSavingIds: Set<string>;
   planSessionSavingIds: Set<string>;
+  historyRetentionSavingIds: Set<string>;
   expandedDoneIds: Set<string>;
   onToggleDoneAction: (entryId: string) => void;
   accent?: SectionTone;
@@ -822,12 +872,14 @@ function CompactDashboardList({
             onDoneDateChange={(date) => onDoneDateChange(entry.id, date)}
             onDonePriceChange={(price) => onDonePriceChange(entry.id, price)}
             onSetPlanSessionStatus={onSetPlanSessionStatus}
+            onSetHistoryRetention={onSetHistoryRetention}
             favoriteSaving={favoriteSavingIds.has(entry.id)}
             entryDoneSaving={entryDoneSavingIds.has(entry.id)}
             planSessionSaving={Boolean(
               getNextScheduledPlanSession(planSessionsByEntryId.get(entry.id) ?? [])?.id &&
                 planSessionSavingIds.has(getNextScheduledPlanSession(planSessionsByEntryId.get(entry.id) ?? [])!.id)
             )}
+            historyRetentionSaving={historyRetentionSavingIds.has(entry.id)}
             actionExpanded={expandedDoneIds.has(entry.id)}
             onToggleAction={() => onToggleDoneAction(entry.id)}
             accent={accent}
@@ -844,16 +896,20 @@ function ReadingDashboardListItem({
   onToggleFavorite,
   onStatusChange,
   onSaveNotes,
+  onSetHistoryRetention,
   statusSaving,
   notesSaving,
+  historyRetentionSaving,
 }: {
   entry: Entry;
   onOpen: () => void;
   onToggleFavorite: () => void;
   onStatusChange: (entry: Entry, status: ReadingStatus) => void;
   onSaveNotes: (entry: Entry, notes: string) => Promise<void>;
+  onSetHistoryRetention: (entry: Entry, choice: HistoryRetentionChoice) => void;
   statusSaving: boolean;
   notesSaving: boolean;
+  historyRetentionSaving: boolean;
 }) {
   const url = getStringMetadata(entry, "reading_url");
   const status = getReadingStatus(entry);
@@ -954,6 +1010,7 @@ function ReadingDashboardListItem({
               <option value="done">Done</option>
             </select>
           ) : null}
+          <HistoryRetentionControl entry={entry} saving={historyRetentionSaving} onSave={onSetHistoryRetention} />
         </div>
       </div>
       {notesOpen ? (
@@ -993,7 +1050,7 @@ function ReadingDashboardListItem({
   );
 }
 
-function ReadingDashboardRows({ entries, onOpen, onToggleFavorite, onStatusChange, onSaveNotes, favoriteSavingIds, statusSavingIds, notesSavingIds }: { entries: Entry[]; onOpen: (entry: Entry) => void; onToggleFavorite: (entry: Entry) => void; onStatusChange: (entry: Entry, status: ReadingStatus) => void; onSaveNotes: (entry: Entry, notes: string) => Promise<void>; favoriteSavingIds: Set<string>; statusSavingIds: Set<string>; notesSavingIds: Set<string> }) {
+function ReadingDashboardRows({ entries, onOpen, onToggleFavorite, onStatusChange, onSaveNotes, onSetHistoryRetention, favoriteSavingIds, statusSavingIds, notesSavingIds, historyRetentionSavingIds }: { entries: Entry[]; onOpen: (entry: Entry) => void; onToggleFavorite: (entry: Entry) => void; onStatusChange: (entry: Entry, status: ReadingStatus) => void; onSaveNotes: (entry: Entry, notes: string) => Promise<void>; onSetHistoryRetention: (entry: Entry, choice: HistoryRetentionChoice) => void; favoriteSavingIds: Set<string>; statusSavingIds: Set<string>; notesSavingIds: Set<string>; historyRetentionSavingIds: Set<string> }) {
   const visibleEntries = [...entries].sort(compareReadingEntries).slice(0, 3);
 
   return (
@@ -1010,8 +1067,10 @@ function ReadingDashboardRows({ entries, onOpen, onToggleFavorite, onStatusChang
               onToggleFavorite={() => onToggleFavorite(entry)}
               onStatusChange={onStatusChange}
               onSaveNotes={onSaveNotes}
+              onSetHistoryRetention={onSetHistoryRetention}
               statusSaving={statusSavingIds.has(entry.id) || favoriteSavingIds.has(entry.id)}
               notesSaving={notesSavingIds.has(entry.id)}
+              historyRetentionSaving={historyRetentionSavingIds.has(entry.id)}
             />
           ))}
         </ul>
@@ -1036,11 +1095,13 @@ type EntrySectionProps = {
   onSetPlanSessionStatus: (session: PlanSession, status: PlanSessionStatus, effortLevel?: PlanEffortLevel) => void;
   onSetReadingStatus: (entry: Entry, status: ReadingStatus) => void;
   onSaveReadingNotes: (entry: Entry, notes: string) => Promise<void>;
+  onSetHistoryRetention: (entry: Entry, choice: HistoryRetentionChoice) => void;
   favoriteSavingIds: Set<string>;
   entryDoneSavingIds: Set<string>;
   planSessionSavingIds: Set<string>;
   readingStatusSavingIds: Set<string>;
   readingNotesSavingIds: Set<string>;
+  historyRetentionSavingIds: Set<string>;
   expandedDoneIds: Set<string>;
   onToggleDoneAction: (entryId: string) => void;
 };
@@ -1061,11 +1122,13 @@ function EntrySection({
   onSetPlanSessionStatus,
   onSetReadingStatus,
   onSaveReadingNotes,
+  onSetHistoryRetention,
   favoriteSavingIds,
   entryDoneSavingIds,
   planSessionSavingIds,
   readingStatusSavingIds,
   readingNotesSavingIds,
+  historyRetentionSavingIds,
   expandedDoneIds,
   onToggleDoneAction,
 }: EntrySectionProps) {
@@ -1102,7 +1165,7 @@ function EntrySection({
         <ChevronDown className={`h-4 w-4 shrink-0 text-stone-500 transition ${tone.chevron} ${purpleDarkChevron} ${collapsed ? "" : "rotate-180"}`} />
       </button>
       {collapsed ? null : isReadingSection ? (
-        <ReadingDashboardRows entries={group.entries} onOpen={onOpen} onToggleFavorite={onToggleFavorite} onStatusChange={onSetReadingStatus} onSaveNotes={onSaveReadingNotes} favoriteSavingIds={favoriteSavingIds} statusSavingIds={readingStatusSavingIds} notesSavingIds={readingNotesSavingIds} />
+        <ReadingDashboardRows entries={group.entries} onOpen={onOpen} onToggleFavorite={onToggleFavorite} onStatusChange={onSetReadingStatus} onSaveNotes={onSaveReadingNotes} onSetHistoryRetention={onSetHistoryRetention} favoriteSavingIds={favoriteSavingIds} statusSavingIds={readingStatusSavingIds} notesSavingIds={readingNotesSavingIds} historyRetentionSavingIds={historyRetentionSavingIds} />
       ) : (
         <CompactDashboardList
           entries={group.entries}
@@ -1116,9 +1179,11 @@ function EntrySection({
           onDoneDateChange={onDoneDateChange}
           onDonePriceChange={onDonePriceChange}
           onSetPlanSessionStatus={onSetPlanSessionStatus}
+          onSetHistoryRetention={onSetHistoryRetention}
           favoriteSavingIds={favoriteSavingIds}
           entryDoneSavingIds={entryDoneSavingIds}
           planSessionSavingIds={planSessionSavingIds}
+          historyRetentionSavingIds={historyRetentionSavingIds}
           expandedDoneIds={expandedDoneIds}
           onToggleDoneAction={onToggleDoneAction}
           accent={toneName}
@@ -1151,6 +1216,7 @@ export default function Dashboard({ searchQuery = "" }: DashboardProps) {
   const [planSessionSavingIds, setPlanSessionSavingIds] = useState<Set<string>>(() => new Set());
   const [readingStatusSavingIds, setReadingStatusSavingIds] = useState<Set<string>>(() => new Set());
   const [readingNotesSavingIds, setReadingNotesSavingIds] = useState<Set<string>>(() => new Set());
+  const [historyRetentionSavingIds, setHistoryRetentionSavingIds] = useState<Set<string>>(() => new Set());
   const [expandedDoneIds, setExpandedDoneIds] = useState<Set<string>>(() => new Set());
   const [collapsedSections, setCollapsedSections] = useState<Set<string>>(
     () => new Set(["Upcoming", "Unscheduled"])
@@ -1348,6 +1414,33 @@ export default function Dashboard({ searchQuery = "" }: DashboardProps) {
       throw saveError;
     } finally {
       setReadingNotesSavingIds((current) => {
+        const next = new Set(current);
+        next.delete(entry.id);
+        return next;
+      });
+    }
+  };
+
+  const handleSetHistoryRetention = async (entry: Entry, choice: HistoryRetentionChoice) => {
+    if (historyRetentionSavingIds.has(entry.id)) return;
+
+    setError(null);
+    setHistoryRetentionSavingIds((current) => new Set(current).add(entry.id));
+    const metadata = {
+      ...entry.metadata,
+      history_retention_choice: choice,
+      keep_history_forever: choice === "forever",
+    };
+    try {
+      await updateEntry(entry.id, { metadata });
+      setEntries((current) =>
+        current.map((item) => item.id === entry.id ? { ...item, metadata, updated_at: new Date().toISOString() } : item)
+      );
+    } catch (saveError) {
+      console.error(saveError);
+      setError("Unable to update history retention.");
+    } finally {
+      setHistoryRetentionSavingIds((current) => {
         const next = new Set(current);
         next.delete(entry.id);
         return next;
@@ -1845,11 +1938,13 @@ export default function Dashboard({ searchQuery = "" }: DashboardProps) {
                 onSetPlanSessionStatus={handleSetPlanSessionStatus}
                 onSetReadingStatus={handleSetReadingStatus}
                 onSaveReadingNotes={handleSaveReadingNotes}
+                onSetHistoryRetention={handleSetHistoryRetention}
                 favoriteSavingIds={favoriteSavingIds}
                 entryDoneSavingIds={entryDoneSavingIds}
                 planSessionSavingIds={planSessionSavingIds}
                 readingStatusSavingIds={readingStatusSavingIds}
                 readingNotesSavingIds={readingNotesSavingIds}
+                historyRetentionSavingIds={historyRetentionSavingIds}
                 expandedDoneIds={expandedDoneIds}
                 onToggleDoneAction={toggleDoneAction}
               />

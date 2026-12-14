@@ -28,6 +28,8 @@ import {
 } from "@/lib/db";
 import type { Entry, HistoryItem } from "@/types/entry";
 
+type HistoryRetentionChoice = "app_default" | "forever";
+
 function getNextDueDateForLog(entry: Entry, loggedAt: Date) {
   if (isEntryPaused(entry.metadata)) return entry.next_due_date;
   if (normalizeCategory(entry.category) === "subscription") {
@@ -165,6 +167,8 @@ export default function EntryDetail() {
   const [listSavingId, setListSavingId] = useState<string | null>(null);
   const [pauseSaving, setPauseSaving] = useState(false);
   const [pauseError, setPauseError] = useState<string | null>(null);
+  const [historyRetentionSaving, setHistoryRetentionSaving] = useState(false);
+  const [historyRetentionError, setHistoryRetentionError] = useState<string | null>(null);
 
   useEffect(() => {
     const load = async () => {
@@ -443,6 +447,27 @@ export default function EntryDetail() {
       setPauseError(saveError instanceof Error ? saveError.message : "Unable to update pause status.");
     } finally {
       setPauseSaving(false);
+    }
+  };
+
+  const handleSetHistoryRetention = async (choice: HistoryRetentionChoice) => {
+    if (!entry || !entryId || historyRetentionSaving) return;
+    const metadata = {
+      ...entry.metadata,
+      history_retention_choice: choice,
+      keep_history_forever: choice === "forever",
+    };
+
+    setHistoryRetentionSaving(true);
+    setHistoryRetentionError(null);
+    try {
+      await updateEntry(entryId, { metadata });
+      setEntry({ ...entry, metadata });
+    } catch (saveError) {
+      console.error(saveError);
+      setHistoryRetentionError("Unable to update history retention.");
+    } finally {
+      setHistoryRetentionSaving(false);
     }
   };
 
@@ -899,6 +924,25 @@ export default function EntryDetail() {
           <div>
             <p className="text-stone-400">History retention</p>
             <p className="mt-1 font-semibold text-stone-900">{keepHistoryForever ? "Keep forever" : "Use app setting"}</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Button
+                size="sm"
+                variant={keepHistoryForever ? "outline" : "default"}
+                disabled={historyRetentionSaving}
+                onClick={() => void handleSetHistoryRetention("app_default")}
+              >
+                Use app setting
+              </Button>
+              <Button
+                size="sm"
+                variant={keepHistoryForever ? "default" : "outline"}
+                disabled={historyRetentionSaving}
+                onClick={() => void handleSetHistoryRetention("forever")}
+              >
+                Keep forever
+              </Button>
+            </div>
+            {historyRetentionError ? <p className="mt-2 text-sm text-rose-600">{historyRetentionError}</p> : null}
           </div>
         </div>
         {tags.length > 0 ? (
