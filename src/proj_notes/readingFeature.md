@@ -128,5 +128,8 @@ For reading items:
 Current notes behavior:
 
 - Quick add stores notes in the existing entry `notes` field.
+- Reading entries can convert newline-separated notes into a structured book list after previewing and editing detected titles.
+- Conversion preserves the original notes; each book tracks `to_read`, `reading`, or `done`, with at most one selected book marked `reading`.
+- The Dashboard shows the selected book as the current read.
 - Add/Edit Entry can also edit notes through the existing Notes panel.
 - There is not yet dated/multi-note history for reading notes.

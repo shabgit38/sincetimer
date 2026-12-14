@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ExternalLink, Pencil, Save as SaveIcon, Star, Trash2, X } from "lucide-react";
+import { ExternalLink, Pencil, Plus, Save as SaveIcon, Star, Trash2, X } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
 import { deleteEntry, getAllEntries, insertEntry, updateEntry } from "@/lib/db";
+import { getReadingBooks, parseBookTitlesFromNotes, type ReadingBook } from "@/lib/readingBooks";
 import { compareReadingEntries } from "@/lib/readingSort";
 import type { Entry, EntryPayload } from "@/types/entry";
 
@@ -103,12 +104,184 @@ function statusChipClass(status: ReadingStatus) {
   return "border border-stone-300 bg-stone-100 text-stone-800 dark:border-white/20 dark:bg-white/[0.12] dark:text-stone-100";
 }
 
+function ReadingBookList({
+  entry,
+  books,
+  selectedBookId,
+  saving,
+  onSelect,
+  onAdd,
+  onRemove,
+}: {
+  entry: Entry;
+  books: ReadingBook[];
+  selectedBookId: string;
+  saving: boolean;
+  onSelect: (entry: Entry, bookId: string) => void;
+  onAdd: (entry: Entry, title: string) => void;
+  onRemove: (entry: Entry, bookId: string) => void;
+}) {
+  const [newBookTitle, setNewBookTitle] = useState("");
+
+  const addBook = (event: React.FormEvent) => {
+    event.preventDefault();
+    const title = newBookTitle.trim();
+    if (!title) return;
+    onAdd(entry, title);
+    setNewBookTitle("");
+  };
+
+  return (
+    <div className="mt-3 rounded-lg border border-stone-200 bg-stone-50 p-3 dark:border-white/10 dark:bg-white/[0.03]">
+      <p className="mb-2 text-xs font-semibold text-stone-700 dark:text-stone-200">Books in this list</p>
+      <ul className="space-y-1">
+        {books.map((book) => (
+          <li key={book.id} className="flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-white dark:hover:bg-white/[0.05]">
+            <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
+              <input
+                type="radio"
+                name={`reading-books-${entry.id}`}
+                checked={book.id === selectedBookId}
+                disabled={saving || book.status === "done"}
+                onChange={() => onSelect(entry, book.id)}
+                aria-label={`Read ${book.title}`}
+              />
+              <span className={`min-w-0 flex-1 break-words text-sm ${book.status === "done" ? "text-stone-500 line-through dark:text-stone-400" : "text-stone-800 dark:text-stone-100"}`}>
+                {book.title}
+              </span>
+              <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium ${statusChipClass(book.status)}`}>
+                {book.status === "reading" ? "Reading now" : book.status === "done" ? "Done" : "To read"}
+              </span>
+            </label>
+            <button
+              type="button"
+              className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-stone-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-50 dark:hover:bg-red-400/10 dark:hover:text-red-200"
+              disabled={saving}
+              onClick={() => onRemove(entry, book.id)}
+              aria-label={`Remove ${book.title}`}
+              title={`Remove ${book.title}`}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          </li>
+        ))}
+      </ul>
+      <form className="mt-2 flex gap-2" onSubmit={addBook}>
+        <input
+          className={`${inputClass} h-8 min-w-0 flex-1`}
+          value={newBookTitle}
+          onChange={(event) => setNewBookTitle(event.target.value)}
+          placeholder="Add a book"
+          aria-label="New book title"
+        />
+        <Button type="submit" size="sm" className="h-8 w-8 !px-0" disabled={saving || !newBookTitle.trim()} title="Add book" aria-label="Add book">
+          <Plus className="h-4 w-4" />
+        </Button>
+      </form>
+    </div>
+  );
+}
+
+type BookConversionDraft = { id: string; title: string };
+
+function BookConversionDialog({
+  drafts,
+  onChange,
+  onClose,
+  onConvert,
+  saving,
+}: {
+  drafts: BookConversionDraft[];
+  onChange: (drafts: BookConversionDraft[]) => void;
+  onClose: () => void;
+  onConvert: () => void;
+  saving: boolean;
+}) {
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !saving) onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [onClose, saving]);
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+      role="presentation"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget && !saving) onClose();
+      }}
+    >
+      <section
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="book-conversion-title"
+        className="max-h-[85vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-stone-200 bg-white p-5 shadow-xl dark:border-white/15 dark:bg-stone-950"
+      >
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h3 id="book-conversion-title" className="text-lg font-semibold text-stone-950 dark:text-stone-50">Convert notes to book list</h3>
+            <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">Review the detected titles. Your original notes will be preserved.</p>
+          </div>
+          <Button size="sm" variant="ghost" className="w-8 !px-0" onClick={onClose} disabled={saving} aria-label="Close preview">
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
+        <ul className="mt-4 space-y-2">
+          {drafts.map((draft) => (
+            <li key={draft.id} className="flex items-center gap-2">
+              <input
+                className={`${inputClass} min-w-0 flex-1`}
+                value={draft.title}
+                disabled={saving}
+                onChange={(event) => onChange(drafts.map((item) => item.id === draft.id ? { ...item, title: event.target.value } : item))}
+                aria-label="Book title preview"
+              />
+              <Button
+                size="sm"
+                variant="outline"
+                className="w-8 !px-0"
+                disabled={saving}
+                onClick={() => onChange(drafts.filter((item) => item.id !== draft.id))}
+                aria-label={`Remove ${draft.title || "book"} from preview`}
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={saving}
+            onClick={() => onChange([...drafts, { id: crypto.randomUUID(), title: "" }])}
+          >
+            <Plus className="mr-1 h-4 w-4" /> Add book
+          </Button>
+          <div className="flex gap-2">
+            <Button size="sm" variant="outline" onClick={onClose} disabled={saving}>Cancel</Button>
+            <Button size="sm" onClick={onConvert} disabled={saving || !drafts.some((draft) => draft.title.trim())}>
+              {saving ? "Converting..." : "Convert"}
+            </Button>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 function ReadingListItem({
   entry,
   onStatusChange,
   onToggleFavorite,
   onStartEdit,
   onDelete,
+  onSelectBook,
+  onAddBook,
+  onRemoveBook,
+  onConvertNotes,
   statusSaving,
   focused,
   itemRef,
@@ -118,6 +291,10 @@ function ReadingListItem({
   onToggleFavorite: (entry: Entry) => void;
   onStartEdit: (entry: Entry) => void;
   onDelete: (entry: Entry) => void;
+  onSelectBook: (entry: Entry, bookId: string) => void;
+  onAddBook: (entry: Entry, title: string) => void;
+  onRemoveBook: (entry: Entry, bookId: string) => void;
+  onConvertNotes: (entry: Entry) => void;
   statusSaving: boolean;
   focused: boolean;
   itemRef: (node: HTMLDivElement | null) => void;
@@ -134,6 +311,9 @@ function ReadingListItem({
       : null;
   const completedDate = getCompletedDate(entry);
   const isFavorite = entry.metadata.favorite === true;
+  const books = getReadingBooks(entry);
+  const selectedBookId = getStringMetadata(entry, "reading_selected_book_id");
+  const canConvertNotes = parseBookTitlesFromNotes(entry.notes ?? "").length > 0;
 
   return (
     <div
@@ -230,7 +410,37 @@ function ReadingListItem({
           ) : null}
         </div>
       </div>
-      {entry.notes ? <p className="mt-2 whitespace-pre-line text-sm text-stone-600 dark:text-stone-300">{entry.notes}</p> : null}
+      {books.length > 0 ? (
+        <ReadingBookList
+          entry={entry}
+          books={books}
+          selectedBookId={selectedBookId}
+          saving={statusSaving}
+          onSelect={onSelectBook}
+          onAdd={onAddBook}
+          onRemove={onRemoveBook}
+        />
+      ) : null}
+      {entry.notes && books.length > 0 ? (
+        <details className="mt-2">
+          <summary className="cursor-pointer text-xs font-medium text-stone-500 dark:text-stone-400">Original notes (preserved)</summary>
+          <p className="mt-1 whitespace-pre-line text-sm text-stone-600 dark:text-stone-300">{entry.notes}</p>
+        </details>
+      ) : entry.notes ? (
+        <div className="mt-2 flex flex-wrap items-start justify-between gap-2">
+          <p className="min-w-0 flex-1 whitespace-pre-line text-sm text-stone-600 dark:text-stone-300">{entry.notes}</p>
+          {canConvertNotes ? (
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 shrink-0 text-[11px]"
+              onClick={() => onConvertNotes(entry)}
+            >
+              Convert notes to book list
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -336,6 +546,8 @@ export default function Reading() {
   const [savingEntryId, setSavingEntryId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState<ReadingEditDraft | null>(null);
+  const [conversionEntryId, setConversionEntryId] = useState<string | null>(null);
+  const [conversionDrafts, setConversionDrafts] = useState<BookConversionDraft[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [url, setUrl] = useState("");
@@ -375,6 +587,123 @@ export default function Reading() {
       done: entries.filter((entry) => getReadingStatus(entry) === "done").sort(compareReadingEntries),
     };
   }, [entries]);
+
+  const startNotesConversion = (entry: Entry) => {
+    setConversionEntryId(entry.id);
+    setConversionDrafts(
+      parseBookTitlesFromNotes(entry.notes ?? "").map((bookTitle) => ({
+        id: crypto.randomUUID(),
+        title: bookTitle,
+      }))
+    );
+  };
+
+  const closeNotesConversion = () => {
+    if (savingEntryId === conversionEntryId) return;
+    setConversionEntryId(null);
+    setConversionDrafts([]);
+  };
+
+  const handleConvertNotes = async () => {
+    const entry = entries.find((item) => item.id === conversionEntryId);
+    if (!entry) {
+      setError("Unable to find this reading item.");
+      return;
+    }
+
+    const titles = conversionDrafts.map((draft) => draft.title.trim()).filter(Boolean);
+    if (titles.length === 0) {
+      setError("Add at least one book title to convert.");
+      return;
+    }
+
+    const status = getReadingStatus(entry);
+    const now = new Date().toISOString();
+    const books = titles.map((bookTitle, index) => ({
+      id: conversionDrafts.filter((draft) => draft.title.trim())[index].id,
+      title: bookTitle,
+      status: status === "done" ? "done" as const : status === "reading" && index === 0 ? "reading" as const : "to_read" as const,
+    }));
+
+    setSavingEntryId(entry.id);
+    setError(null);
+    try {
+      await updateEntry(entry.id, {
+        metadata: {
+          ...entry.metadata,
+          reading_books: books,
+          reading_selected_book_id: status === "reading" ? books[0]?.id ?? null : null,
+          reading_started_date: status === "reading" ? getReadingStartedDate(entry) || now : null,
+        },
+      });
+      setConversionEntryId(null);
+      setConversionDrafts([]);
+      await loadReading();
+    } catch (convertError) {
+      console.error(convertError);
+      setError("Unable to convert notes to a book list.");
+    } finally {
+      setSavingEntryId(null);
+    }
+  };
+
+  const saveBooks = async (
+    entry: Entry,
+    books: ReadingBook[],
+    metadataUpdates: Record<string, unknown>,
+    failureMessage: string
+  ) => {
+    setSavingEntryId(entry.id);
+    setError(null);
+    try {
+      await updateEntry(entry.id, {
+        metadata: { ...entry.metadata, reading_books: books, ...metadataUpdates },
+      });
+      await loadReading();
+    } catch (saveError) {
+      console.error(saveError);
+      setError(failureMessage);
+    } finally {
+      setSavingEntryId(null);
+    }
+  };
+
+  const handleSelectBook = (entry: Entry, bookId: string) => {
+    const books = getReadingBooks(entry);
+    const selectedBook = books.find((book) => book.id === bookId);
+    if (!selectedBook || selectedBook.status === "done" || bookId === getStringMetadata(entry, "reading_selected_book_id")) return;
+    const now = new Date().toISOString();
+    const updatedBooks = books.map((book) => ({
+      ...book,
+      status: book.id === bookId ? "reading" as const : book.status === "reading" ? "to_read" as const : book.status,
+    }));
+    void saveBooks(entry, updatedBooks, {
+      reading_selected_book_id: bookId,
+      reading_status: "reading",
+      reading_started_date: getReadingStartedDate(entry) || now,
+      reading_completed_date: null,
+    }, "Unable to select this book.");
+  };
+
+  const handleAddBook = (entry: Entry, title: string) => {
+    const books = getReadingBooks(entry);
+    void saveBooks(entry, [...books, { id: crypto.randomUUID(), title, status: "to_read" }], {
+      reading_status: getReadingStatus(entry) === "done" ? "to_read" : getReadingStatus(entry),
+      reading_completed_date: getReadingStatus(entry) === "done" ? null : getCompletedDate(entry) || null,
+    }, "Unable to add this book.");
+  };
+
+  const handleRemoveBook = (entry: Entry, bookId: string) => {
+    const books = getReadingBooks(entry);
+    const removedSelectedBook = bookId === getStringMetadata(entry, "reading_selected_book_id");
+    const updatedBooks = books.filter((book) => book.id !== bookId);
+    void saveBooks(entry, updatedBooks, removedSelectedBook ? {
+      reading_selected_book_id: null,
+      reading_status: "to_read",
+      reading_started_date: null,
+      reading_completed_date: null,
+    } : {}, "Unable to remove this book.");
+  };
 
   const handleAdd = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -448,6 +777,59 @@ export default function Reading() {
     setSavingEntryId(entry.id);
     const now = new Date().toISOString();
     try {
+      const books = getReadingBooks(entry);
+      if (books.length > 0) {
+        const selectedBookId = getStringMetadata(entry, "reading_selected_book_id");
+        let updatedBooks = books;
+        let readingStatus = nextStatus;
+        let nextSelectedBookId: string | null = null;
+        let readingStartedDate: string | null = null;
+        let readingCompletedDate: string | null = null;
+
+        if (nextStatus === "reading") {
+          const nextBook = books.find((book) => book.id === selectedBookId && book.status !== "done")
+            ?? books.find((book) => book.status !== "done");
+          if (!nextBook) {
+            setError("Add or choose an unfinished book before marking this list as reading.");
+            return;
+          }
+          nextSelectedBookId = nextBook.id;
+          readingStartedDate = getReadingStartedDate(entry) || now;
+          updatedBooks = books.map((book) => ({
+            ...book,
+            status: book.id === nextBook.id ? "reading" as const : book.status === "reading" ? "to_read" as const : book.status,
+          }));
+        } else if (nextStatus === "to_read") {
+          updatedBooks = books.map((book) => book.status === "reading" ? { ...book, status: "to_read" as const } : book);
+        } else {
+          const activeBookId = books.some((book) => book.id === selectedBookId && book.status === "reading")
+            ? selectedBookId
+            : null;
+          updatedBooks = books.map((book) => {
+            if (activeBookId) {
+              return book.id === activeBookId ? { ...book, status: "done" as const } : book;
+            }
+            return { ...book, status: "done" as const };
+          });
+          const allBooksDone = updatedBooks.every((book) => book.status === "done");
+          readingStatus = allBooksDone ? "done" : "to_read";
+          readingCompletedDate = allBooksDone ? now : null;
+        }
+
+        await updateEntry(entry.id, {
+          metadata: {
+            ...withoutCompletedCount(entry.metadata),
+            reading_books: updatedBooks,
+            reading_selected_book_id: nextSelectedBookId,
+            reading_status: readingStatus,
+            reading_started_date: readingStartedDate,
+            reading_completed_date: readingCompletedDate,
+          },
+        });
+        await loadReading();
+        return;
+      }
+
       await updateEntry(entry.id, {
         metadata: {
           ...withoutCompletedCount(entry.metadata),
@@ -616,6 +998,10 @@ export default function Reading() {
                       onToggleFavorite={handleToggleFavorite}
                       onDelete={handleDelete}
                       onStartEdit={startEditing}
+                      onSelectBook={handleSelectBook}
+                      onAddBook={handleAddBook}
+                      onRemoveBook={handleRemoveBook}
+                      onConvertNotes={startNotesConversion}
                       statusSaving={savingEntryId === entry.id}
                       focused={focusedId === entry.id}
                       itemRef={setItemRef(entry.id)}
@@ -646,7 +1032,7 @@ export default function Reading() {
               <ul className="space-y-3">
                 {columns.done.map((entry) => (
                   <li key={entry.id} className="space-y-3">
-                    <ReadingListItem entry={entry} onStatusChange={handleStatusChange} onToggleFavorite={handleToggleFavorite} onStartEdit={startEditing} onDelete={handleDelete} statusSaving={savingEntryId === entry.id} focused={focusedId === entry.id} itemRef={setItemRef(entry.id)} />
+                    <ReadingListItem entry={entry} onStatusChange={handleStatusChange} onToggleFavorite={handleToggleFavorite} onStartEdit={startEditing} onDelete={handleDelete} onSelectBook={handleSelectBook} onAddBook={handleAddBook} onRemoveBook={handleRemoveBook} onConvertNotes={startNotesConversion} statusSaving={savingEntryId === entry.id} focused={focusedId === entry.id} itemRef={setItemRef(entry.id)} />
                     {editingId === entry.id && editDraft ? <ReadingEditForm draft={editDraft} saving={savingEntryId === entry.id} onChange={setEditDraft} onCancel={cancelEditing} onSave={() => void handleSaveEdit(entry)} /> : null}
                   </li>
                 ))}
@@ -678,6 +1064,15 @@ export default function Reading() {
           <Button className="w-10 !px-0" type="submit" disabled={saving} title="Save new reading entry" aria-label="Save new reading entry"><SaveIcon className="h-4 w-4" /></Button>
         </form>
       </div>
+      {conversionEntryId ? (
+        <BookConversionDialog
+          drafts={conversionDrafts}
+          onChange={setConversionDrafts}
+          onClose={closeNotesConversion}
+          onConvert={() => void handleConvertNotes()}
+          saving={savingEntryId === conversionEntryId}
+        />
+      ) : null}
     </section>
   );
 }

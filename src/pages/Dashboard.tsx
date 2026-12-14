@@ -8,6 +8,7 @@ import { formatMoney } from "@/lib/currency";
 import { getWeeklyReviewWindow, isDateWithinWeeklyReviewWindow } from "@/lib/weeklyReview";
 import { computeTimeSummary, formatYearMonthDayDuration } from "@/lib/timeUtils";
 import { isEntryPaused } from "@/lib/entryPause";
+import { getReadingBooks } from "@/lib/readingBooks";
 import { compareReadingEntries } from "@/lib/readingSort";
 import {
   getAllEntries,
@@ -866,6 +867,9 @@ function ReadingDashboardListItem({
   const status = getReadingStatus(entry);
   const daysSinceReading = getDaysSinceReading(entry);
   const isFavorite = getBooleanMetadata(entry, "favorite");
+  const selectedBook = getReadingBooks(entry).find((book) =>
+    book.id === getStringMetadata(entry, "reading_selected_book_id")
+  );
   const [notesOpen, setNotesOpen] = useState(false);
   const [notesDraft, setNotesDraft] = useState(entry.notes ?? "");
 
@@ -895,6 +899,11 @@ function ReadingDashboardListItem({
               </span>
             ) : null}
           </div>
+          {selectedBook ? (
+            <p className="mt-1 text-xs text-stone-600 dark:text-stone-300">
+              Reading now: <span className="font-medium">{selectedBook.title}</span>
+            </p>
+          ) : null}
         </button>
         {url ? (
           <a
