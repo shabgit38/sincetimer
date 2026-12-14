@@ -79,6 +79,7 @@ FinPlanner is a finance planning screen for goal-based projections. The first go
 ## Follow-ups
 
 - The Expense Planner has editable custom expense names alongside supported categories, frequencies, expense types, and active flags. Rows excluded from retirement are labeled beneath their expense type. Essential totals are derived solely from the **Essential** expense type.
+- Expense **Amount** is entered per occurrence; the static **Monthly equivalent** is calculated from amount and frequency.
 - Saved rows created before the separate essential checkbox was removed are normalized on load: previously checked rows become type **Essential**, and the legacy checkbox field is omitted from subsequent saves.
 - Monthly living expenses, monthly investments, and total monthly cash outflow are calculated separately; SIP and lumpsum contributions remain classified as investments.
 - Expense data and CRUD / validation utilities are kept separate from the UI.

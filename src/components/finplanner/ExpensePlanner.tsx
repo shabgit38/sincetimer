@@ -105,26 +105,6 @@ function ExpensePlanner() {
     setDraft((current) => current ? { ...current, [key]: value } : current);
   };
 
-  const setMonthlyAmount = (value: number) => {
-    setDraft((current) => {
-      if (!current || !Number.isFinite(value)) return current;
-      const amountPerOccurrence = value * 12 / occurrencesPerYear[current.frequency];
-      if (!Number.isFinite(amountPerOccurrence) ||
-        !Number.isFinite(amountPerOccurrence * occurrencesPerYear[current.frequency])) return current;
-      return { ...current, monthlyAmount: amountPerOccurrence };
-    });
-  };
-
-  const setFrequency = (frequency: ExpenseFrequency) => {
-    setDraft((current) => {
-      if (!current || !Number.isFinite(current.monthlyAmount) || current.monthlyAmount < 0) return current;
-      const monthlyEquivalent = calculateExpenseAmounts(current).monthlyAmount;
-      const monthlyAmount = monthlyEquivalent * 12 / occurrencesPerYear[frequency];
-      if (!Number.isFinite(monthlyAmount)) return current;
-      return { ...current, frequency, monthlyAmount };
-    });
-  };
-
   const persistDefaults = async (
     rows: readonly ExpenseItem[],
     successMessage: string,
@@ -231,8 +211,9 @@ function ExpensePlanner() {
             <thead className="bg-stone-50 text-left text-xs uppercase tracking-wide text-stone-500 dark:bg-stone-900 dark:text-stone-400">
               <tr>
                 <th className="px-3 py-2">Expense name / category</th>
-                <th className="px-3 py-2">Monthly amount</th>
+                <th className="px-3 py-2">Amount</th>
                 <th className="px-3 py-2">Frequency</th>
+                <th className="px-3 py-2">Monthly equivalent</th>
                 <th className="px-3 py-2">Expense type</th>
                 <th className="px-3 py-2 text-center">Active?</th>
                 <th className="px-3 py-2">Notes</th>
@@ -244,9 +225,10 @@ function ExpensePlanner() {
                 const isEditing = editingId === expense.id && draft !== null;
                 const row = isEditing ? draft : expense;
                 const retirementExcluded = !row.retirementIncluded || row.expenseType === "investment";
-                const monthlyAmount = isEditing
-                  ? row.monthlyAmount * occurrencesPerYear[row.frequency] / 12
-                  : calculateExpenseAmounts(row).monthlyAmount;
+                const monthlyEquivalent = row.monthlyAmount * occurrencesPerYear[row.frequency] / 12;
+                const validMonthlyEquivalent = Number.isFinite(monthlyEquivalent) && monthlyEquivalent >= 0
+                  ? monthlyEquivalent
+                  : null;
 
                 return (
                   <tr key={expense.id} className={`border-t border-stone-100 align-middle dark:border-white/10 ${expense.active ? "" : "opacity-55"}`}>
@@ -279,18 +261,18 @@ function ExpensePlanner() {
                     <td className="px-3 py-2">
                       {isEditing ? (
                         <input
-                          aria-label="Monthly amount"
+                          aria-label="Amount"
                           type="number"
                           min="0"
                           step="100"
                           className={`${inputClass} w-32 text-right`}
-                          value={Number.isFinite(monthlyAmount) ? monthlyAmount : ""}
+                          value={Number.isFinite(row.monthlyAmount) ? row.monthlyAmount : ""}
                           onChange={(event) => {
                             const value = event.currentTarget.valueAsNumber;
-                            if (Number.isFinite(value)) setMonthlyAmount(value);
+                            if (Number.isFinite(value)) updateDraft("monthlyAmount", value);
                           }}
                         />
-                      ) : formatMoney(monthlyAmount)}
+                      ) : formatMoney(expense.monthlyAmount)}
                     </td>
                     <td className="px-3 py-2">
                       {isEditing ? (
@@ -298,11 +280,14 @@ function ExpensePlanner() {
                           aria-label="Frequency"
                           className={`${inputClass} w-32`}
                           value={row.frequency}
-                          onChange={(event) => setFrequency(event.currentTarget.value as ExpenseFrequency)}
+                          onChange={(event) => updateDraft("frequency", event.currentTarget.value as ExpenseFrequency)}
                         >
                           {EXPENSE_FREQUENCIES.map((frequency) => <option key={frequency} value={frequency}>{formatLabel(frequency)}</option>)}
                         </select>
                       ) : formatLabel(expense.frequency)}
+                    </td>
+                    <td className="px-3 py-2">
+                      {validMonthlyEquivalent === null ? "—" : formatMoney(validMonthlyEquivalent)}
                     </td>
                     <td className="px-3 py-2">
                       <div>
@@ -378,7 +363,7 @@ function ExpensePlanner() {
                 );
               })}
               {expenses.length === 0 ? (
-                <tr><td colSpan={7} className="px-4 py-8 text-center text-sm text-stone-500">No expenses yet. Add one to begin.</td></tr>
+                <tr><td colSpan={8} className="px-4 py-8 text-center text-sm text-stone-500">No expenses yet. Add one to begin.</td></tr>
               ) : null}
             </tbody>
           </table>
