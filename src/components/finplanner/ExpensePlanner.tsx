@@ -234,7 +234,6 @@ function ExpensePlanner() {
                 <th className="px-3 py-2">Monthly amount</th>
                 <th className="px-3 py-2">Frequency</th>
                 <th className="px-3 py-2">Expense type</th>
-                <th className="px-3 py-2 text-center">Retirement included?</th>
                 <th className="px-3 py-2 text-center">Active?</th>
                 <th className="px-3 py-2">Notes</th>
                 <th className="px-3 py-2">Actions</th>
@@ -244,6 +243,7 @@ function ExpensePlanner() {
               {expenses.map((expense) => {
                 const isEditing = editingId === expense.id && draft !== null;
                 const row = isEditing ? draft : expense;
+                const retirementExcluded = !row.retirementIncluded || row.expenseType === "investment";
                 const monthlyAmount = isEditing
                   ? row.monthlyAmount * occurrencesPerYear[row.frequency] / 12
                   : calculateExpenseAmounts(row).monthlyAmount;
@@ -305,28 +305,24 @@ function ExpensePlanner() {
                       ) : formatLabel(expense.frequency)}
                     </td>
                     <td className="px-3 py-2">
-                      {isEditing ? (
-                        <select
-                          aria-label="Expense type"
-                          className={`${inputClass} w-36`}
-                          value={row.expenseType}
-                          onChange={(event) => {
-                            const expenseType = event.currentTarget.value as ExpenseType;
-                            updateDraft("expenseType", expenseType);
-                          }}
-                        >
-                          {EXPENSE_TYPES.map((type) => <option key={type} value={type}>{formatLabel(type)}</option>)}
-                        </select>
-                      ) : formatLabel(expense.expenseType)}
-                    </td>
-                    <td className="px-3 py-2 text-center">
-                      <input
-                        aria-label={`Include ${row.name || "expense"} in retirement`}
-                        type="checkbox"
-                        checked={row.retirementIncluded}
-                        disabled={!isEditing}
-                        onChange={(event) => updateDraft("retirementIncluded", event.currentTarget.checked)}
-                      />
+                      <div>
+                        {isEditing ? (
+                          <select
+                            aria-label="Expense type"
+                            className={`${inputClass} w-36`}
+                            value={row.expenseType}
+                            onChange={(event) => {
+                              const expenseType = event.currentTarget.value as ExpenseType;
+                              updateDraft("expenseType", expenseType);
+                            }}
+                          >
+                            {EXPENSE_TYPES.map((type) => <option key={type} value={type}>{formatLabel(type)}</option>)}
+                          </select>
+                        ) : <span>{formatLabel(expense.expenseType)}</span>}
+                        {retirementExcluded ? (
+                          <span className="block text-xs text-stone-500 dark:text-stone-400">Retirement excluded</span>
+                        ) : null}
+                      </div>
                     </td>
                     <td className="px-3 py-2 text-center">
                       <input
@@ -382,7 +378,7 @@ function ExpensePlanner() {
                 );
               })}
               {expenses.length === 0 ? (
-                <tr><td colSpan={8} className="px-4 py-8 text-center text-sm text-stone-500">No expenses yet. Add one to begin.</td></tr>
+                <tr><td colSpan={7} className="px-4 py-8 text-center text-sm text-stone-500">No expenses yet. Add one to begin.</td></tr>
               ) : null}
             </tbody>
           </table>
