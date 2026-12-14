@@ -138,10 +138,7 @@ function ExpensePlanner() {
       setError(cause instanceof Error ? cause.message : "Enter a valid amount.");
       return;
     }
-    const savedExpense = {
-      ...draft,
-      name: draft.category,
-    };
+    const savedExpense = { ...draft, name: draft.name.trim() };
     setExpenses((current) => updateExpense(current, savedExpense));
     setEditingId(null);
     setDraft(null);
@@ -215,11 +212,10 @@ function ExpensePlanner() {
           <table className="w-full min-w-[1250px] border-collapse text-sm">
             <thead className="bg-stone-50 text-left text-xs uppercase tracking-wide text-stone-500 dark:bg-stone-900 dark:text-stone-400">
               <tr>
-                <th className="px-3 py-2">Expense</th>
+                <th className="px-3 py-2">Expense name / category</th>
                 <th className="px-3 py-2">Monthly amount</th>
                 <th className="px-3 py-2">Frequency</th>
                 <th className="px-3 py-2">Expense type</th>
-                <th className="px-3 py-2 text-center">Essential?</th>
                 <th className="px-3 py-2 text-center">Retirement included?</th>
                 <th className="px-3 py-2 text-center">Active?</th>
                 <th className="px-3 py-2">Notes</th>
@@ -238,15 +234,29 @@ function ExpensePlanner() {
                   <tr key={expense.id} className={`border-t border-stone-100 align-middle dark:border-white/10 ${expense.active ? "" : "opacity-55"}`}>
                     <td className="px-3 py-2">
                       {isEditing ? (
-                        <select
-                          aria-label="Expense"
-                          className={`${inputClass} w-48`}
-                          value={row.category}
-                          onChange={(event) => updateDraft("category", event.currentTarget.value as ExpenseCategory)}
-                        >
-                          {EXPENSE_CATEGORIES.map((category) => <option key={category} value={category}>{category}</option>)}
-                        </select>
-                      ) : <span className="font-medium text-stone-900 dark:text-stone-100">{expense.category}</span>}
+                        <div className="space-y-1">
+                          <input
+                            aria-label="Expense name"
+                            className={`${inputClass} w-48`}
+                            value={row.name}
+                            onChange={(event) => updateDraft("name", event.currentTarget.value)}
+                            placeholder="e.g. Gym membership"
+                          />
+                          <select
+                            aria-label="Category"
+                            className={`${inputClass} w-48`}
+                            value={row.category}
+                            onChange={(event) => updateDraft("category", event.currentTarget.value as ExpenseCategory)}
+                          >
+                            {EXPENSE_CATEGORIES.map((category) => <option key={category} value={category}>{category}</option>)}
+                          </select>
+                        </div>
+                      ) : (
+                        <div>
+                          <span className="font-medium text-stone-900 dark:text-stone-100">{expense.name}</span>
+                          <span className="block text-xs text-stone-500 dark:text-stone-400">{expense.category}</span>
+                        </div>
+                      )}
                     </td>
                     <td className="px-3 py-2">
                       {isEditing ? (
@@ -293,16 +303,7 @@ function ExpensePlanner() {
                     </td>
                     <td className="px-3 py-2 text-center">
                       <input
-                        aria-label={`${row.category || "Expense"} is essential`}
-                        type="checkbox"
-                        checked={row.essential}
-                        disabled={!isEditing}
-                        onChange={(event) => updateDraft("essential", event.currentTarget.checked)}
-                      />
-                    </td>
-                    <td className="px-3 py-2 text-center">
-                      <input
-                        aria-label={`Include ${row.category || "expense"} in retirement`}
+                        aria-label={`Include ${row.name || "expense"} in retirement`}
                         type="checkbox"
                         checked={row.retirementIncluded}
                         disabled={!isEditing}
@@ -311,7 +312,7 @@ function ExpensePlanner() {
                     </td>
                     <td className="px-3 py-2 text-center">
                       <input
-                        aria-label={`${expense.category} active`}
+                        aria-label={`${expense.name} active`}
                         type="checkbox"
                         checked={expense.active}
                         disabled={isEditing || isLoadingDefaults || isSavingDefaults}
@@ -341,7 +342,7 @@ function ExpensePlanner() {
                             disabled={editingId !== null || isLoadingDefaults || isSavingDefaults}
                             onClick={() => beginEdit(expense)}
                             className="grid h-7 w-7 place-items-center rounded-md text-sky-700 hover:bg-sky-50 disabled:opacity-50 dark:text-sky-200 dark:hover:bg-sky-400/10"
-                            aria-label={`Edit ${expense.category}`}
+                            aria-label={`Edit ${expense.name}`}
                             title="Edit"
                           >
                             <Pencil className="h-3.5 w-3.5" />
@@ -363,7 +364,7 @@ function ExpensePlanner() {
                 );
               })}
               {expenses.length === 0 ? (
-                <tr><td colSpan={9} className="px-4 py-8 text-center text-sm text-stone-500">No expenses yet. Add one to begin.</td></tr>
+                <tr><td colSpan={8} className="px-4 py-8 text-center text-sm text-stone-500">No expenses yet. Add one to begin.</td></tr>
               ) : null}
             </tbody>
           </table>

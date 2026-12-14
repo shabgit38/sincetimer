@@ -14,7 +14,6 @@ export function createExpenseItem(id: string, startYear: number): ExpenseItem {
     frequency: "monthly",
     inflationRate: 7,
     expenseType: "discretionary",
-    essential: false,
     retirementIncluded: true,
     startYear,
     notes: "",
@@ -26,7 +25,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function isExpenseItem(value: unknown): value is ExpenseItem {
+type StoredExpenseItem = ExpenseItem & { essential?: boolean };
+
+function isExpenseItem(value: unknown): value is StoredExpenseItem {
   if (!isRecord(value)) return false;
   const optionalNumberIsValid = (key: string) =>
     value[key] === undefined || (typeof value[key] === "number" && Number.isFinite(value[key]));
@@ -49,7 +50,7 @@ function isExpenseItem(value: unknown): value is ExpenseItem {
     Number.isFinite(value.inflationRate) &&
     value.inflationRate >= 0 &&
     EXPENSE_TYPES.includes(value.expenseType as ExpenseType) &&
-    typeof value.essential === "boolean" &&
+    (value.essential === undefined || typeof value.essential === "boolean") &&
     typeof value.retirementIncluded === "boolean" &&
     typeof value.startYear === "number" &&
     Number.isInteger(value.startYear) &&
@@ -76,12 +77,19 @@ export function parseExpenseDefaults(value: unknown): ExpenseItem[] {
       throw new Error(`Saved expense defaults contain a duplicate id: ${expense.id}.`);
     }
     ids.add(expense.id);
-    expenses.push({ ...expense });
+    const { essential: legacyEssential, ...currentExpense } = expense;
+    expenses.push({
+      ...currentExpense,
+      expenseType: legacyEssential ? "essential" : expense.expenseType,
+    });
   }
   return expenses;
 }
 
 export function validateExpense(expense: ExpenseItem): string | null {
+  if (!expense.name.trim()) {
+    return "Expense name is required.";
+  }
   if (!Number.isFinite(expense.monthlyAmount) || expense.monthlyAmount < 0) {
     return "Amount must be a valid non-negative number.";
   }

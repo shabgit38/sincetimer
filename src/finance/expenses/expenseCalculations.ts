@@ -133,7 +133,9 @@ export function calculateCurrentBudget(expenses: readonly ExpenseItem[], current
       continue;
     }
     summary.totalCurrentLivingExpense = addExpenseAmounts(summary.totalCurrentLivingExpense, amounts);
-    if (expense.essential) summary.essentialExpense = addExpenseAmounts(summary.essentialExpense, amounts);
+    if (expense.expenseType === "essential") {
+      summary.essentialExpense = addExpenseAmounts(summary.essentialExpense, amounts);
+    }
     if (expense.expenseType === "discretionary") {
       summary.discretionaryExpense = addExpenseAmounts(summary.discretionaryExpense, amounts);
     }
@@ -190,7 +192,9 @@ export function calculateFutureExpenseProjection(
     }
 
     summary.projectedLivingExpense = addExpenseAmounts(summary.projectedLivingExpense, amounts);
-    if (expense.essential) summary.essentialExpense = addExpenseAmounts(summary.essentialExpense, amounts);
+    if (expense.expenseType === "essential") {
+      summary.essentialExpense = addExpenseAmounts(summary.essentialExpense, amounts);
+    }
     if (expense.expenseType === "discretionary") {
       summary.discretionaryExpense = addExpenseAmounts(summary.discretionaryExpense, amounts);
     }

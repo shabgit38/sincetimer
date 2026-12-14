@@ -18,7 +18,6 @@ function expense(overrides: Partial<ExpenseItem> = {}): ExpenseItem {
     frequency: "monthly",
     inflationRate: 0,
     expenseType: "essential",
-    essential: true,
     retirementIncluded: true,
     startYear: 2026,
     notes: "",
@@ -56,6 +55,7 @@ describe("expense data utilities", () => {
   });
 
   it("requires a supported category, frequency, and type", () => {
+    expect(validateExpense(expense({ name: " " }))).toMatch(/name/);
     expect(validateExpense(expense({ category: " " as ExpenseItem["category"] }))).toMatch(/category/);
     expect(validateExpense(expense({ category: "Unknown" as ExpenseItem["category"] }))).toMatch(/category/);
     expect(validateExpense(expense({ frequency: "weekly" as ExpenseItem["frequency"] }))).toMatch(/frequency/);
@@ -69,6 +69,16 @@ describe("expense data utilities", () => {
     expect(() => parseExpenseDefaults([{ ...expense(), monthlyAmount: Number.NaN }])).toThrow("is invalid");
   });
 
+  it("converts legacy essential flags to the essential expense type", () => {
+    const migrated = parseExpenseDefaults([
+      { ...expense(), expenseType: "housing", essential: true },
+      { ...expense({ id: "expense-2" }), expenseType: "health", essential: false },
+    ]);
+
+    expect(migrated.map(({ expenseType }) => expenseType)).toEqual(["essential", "health"]);
+    expect(migrated.every((item) => !("essential" in item))).toBe(true);
+  });
+
   it("separates monthly expenses, investments, and total cash outflow", () => {
     const budget = calculateCurrentBudget([
       expense({ monthlyAmount: 1200 }),
@@ -78,7 +88,6 @@ describe("expense data utilities", () => {
         category: "SIP",
         monthlyAmount: 500,
         expenseType: "investment",
-        essential: false,
         retirementIncluded: false,
       }),
     ], 2026);

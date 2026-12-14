@@ -57,7 +57,6 @@ export interface ExpenseItem {
   projectionBaseAmount?: number;
   inflationRate: number;
   expenseType: ExpenseType;
-  essential: boolean;
   retirementIncluded: boolean;
   startYear: number;
   endYear?: number;

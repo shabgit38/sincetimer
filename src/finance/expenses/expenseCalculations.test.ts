@@ -18,8 +18,7 @@ function expense(overrides: Partial<ExpenseItem> = {}): ExpenseItem {
     monthlyAmount: 1000,
     frequency: "monthly",
     inflationRate: 5,
-    expenseType: "housing",
-    essential: true,
+    expenseType: "essential",
     retirementIncluded: true,
     startYear: 2025,
     notes: "",
@@ -66,7 +65,6 @@ describe("expense calculations", () => {
       category: "SIP",
       monthlyAmount: 500,
       expenseType: "investment",
-      essential: false,
     });
     const current = calculateCurrentBudget([investment], 2025);
     const retirement = calculateRetirementExpenses([investment], 2040, 2025);
@@ -150,7 +148,6 @@ describe("expense calculations", () => {
           category: "SIP",
           inflationRate: 0,
           expenseType: "investment",
-          essential: false,
           retirementIncluded: false,
         }),
       ],
@@ -190,7 +187,6 @@ describe("expense calculations", () => {
         id: "discretionary",
         monthlyAmount: 200,
         expenseType: "discretionary",
-        essential: false,
       }),
       expense({
         id: "health",
@@ -204,21 +200,19 @@ describe("expense calculations", () => {
         expenseType: "irregular",
         category: "Travel",
         frequency: "annual",
-        essential: false,
       }),
       expense({
         id: "investment",
         monthlyAmount: 300,
         expenseType: "investment",
         category: "SIP",
-        essential: false,
       }),
     ], 2025);
 
     expect(result.totalCurrentExpense.annualAmount).toBe(19250);
     expect(result.totalCurrentLivingExpense.annualAmount).toBe(15650);
     expect(result.totalInvestmentContribution.annualAmount).toBe(3600);
-    expect(result.essentialExpense.annualAmount).toBe(13200);
+    expect(result.essentialExpense.annualAmount).toBe(12000);
     expect(result.discretionaryExpense.annualAmount).toBe(2400);
     expect(result.healthExpense.annualAmount).toBe(1200);
     expect(result.irregularExpense.annualAmount).toBe(50);

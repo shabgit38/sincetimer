@@ -43,7 +43,9 @@ export function calculateRetirementExpenses(
       monthlyAmount: expense.projectedMonthlyAmount,
       annualAmount: expense.projectedAnnualAmount,
     };
-    if (expense.essential) summary.essentialExpense = addExpenseAmounts(summary.essentialExpense, amounts);
+    if (expense.expenseType === "essential") {
+      summary.essentialExpense = addExpenseAmounts(summary.essentialExpense, amounts);
+    }
     if (expense.expenseType === "discretionary") {
       summary.discretionaryExpense = addExpenseAmounts(summary.discretionaryExpense, amounts);
     }
