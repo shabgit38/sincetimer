@@ -8,6 +8,7 @@ import { formatMoney } from "@/lib/currency";
 import { getWeeklyReviewWindow, isDateWithinWeeklyReviewWindow } from "@/lib/weeklyReview";
 import { computeTimeSummary, formatYearMonthDayDuration } from "@/lib/timeUtils";
 import { isEntryPaused } from "@/lib/entryPause";
+import { compareReadingEntries } from "@/lib/readingSort";
 import {
   getAllEntries,
   getAreas,
@@ -409,13 +410,6 @@ function getDaysSinceReading(entry: Entry) {
   return Number.isFinite(days) ? Math.max(0, days) : null;
 }
 
-function getReadingStatusRank(entry: Entry) {
-  const status = getReadingStatus(entry);
-  if (status === "reading") return 0;
-  if (status === "to_read") return 1;
-  return 2;
-}
-
 function getReadingStatusChipClass(status: string) {
   if (status === "done") {
     return "border border-emerald-300 bg-emerald-100 text-emerald-900 dark:border-emerald-300/70 dark:bg-emerald-300 dark:text-emerald-950";
@@ -431,23 +425,6 @@ function compareEntryAreaCategoryTitle(a: Entry, b: Entry) {
     a.area.localeCompare(b.area) ||
     a.category.localeCompare(b.category) ||
     a.title.localeCompare(b.title)
-  );
-}
-
-function compareReadingEntries(a: Entry, b: Entry) {
-  const topicCompare = getStringMetadata(a, "reading_topic")
-    .trim()
-    .replace(/\s+/g, " ")
-    .toLocaleLowerCase()
-    .localeCompare(
-      getStringMetadata(b, "reading_topic").trim().replace(/\s+/g, " ").toLocaleLowerCase()
-    );
-  if (topicCompare !== 0) return topicCompare;
-  return (
-    getReadingStatusRank(a) - getReadingStatusRank(b) ||
-    (getNumberMetadata(a, "reading_priority") || Number.POSITIVE_INFINITY) -
-      (getNumberMetadata(b, "reading_priority") || Number.POSITIVE_INFINITY) ||
-    compareEntryAreaCategoryTitle(a, b)
   );
 }
 

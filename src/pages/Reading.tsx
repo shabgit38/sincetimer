@@ -4,6 +4,7 @@ import { useSearchParams } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
 import { deleteEntry, getAllEntries, insertEntry, updateEntry } from "@/lib/db";
+import { compareReadingEntries } from "@/lib/readingSort";
 import type { Entry, EntryPayload } from "@/types/entry";
 
 type ReadingStatus = "to_read" | "reading" | "done";
@@ -27,10 +28,6 @@ const textareaClass =
 
 function normalizeCategory(value: string) {
   return value.trim().toLocaleLowerCase().replace(/[_-]+/g, " ");
-}
-
-function normalizeReadingTopic(value: string) {
-  return value.trim().replace(/\s+/g, " ").toLocaleLowerCase() || "general";
 }
 
 function getStringMetadata(entry: Entry, key: string) {
@@ -94,12 +91,6 @@ function getReadingDraft(entry: Entry): ReadingEditDraft {
     priority: priority ? String(priority) : "",
     favorite: entry.metadata.favorite === true,
   };
-}
-
-function getReadingStatusRank(status: ReadingStatus) {
-  if (status === "reading") return 0;
-  if (status === "to_read") return 1;
-  return 2;
 }
 
 function statusChipClass(status: ReadingStatus) {
@@ -379,37 +370,9 @@ export default function Reading() {
   }, [entries, focusedId, loading]);
 
   const columns = useMemo(() => {
-    const sortReading = (items: Entry[]) =>
-      [...items].sort((a, b) => {
-        const topicA = normalizeReadingTopic(getStringMetadata(a, "reading_topic"));
-        const topicB = normalizeReadingTopic(getStringMetadata(b, "reading_topic"));
-        const topicCompare = topicA.localeCompare(topicB, undefined, { sensitivity: "base" });
-        if (topicCompare !== 0) return topicCompare;
-        const statusCompare = getReadingStatusRank(getReadingStatus(a)) - getReadingStatusRank(getReadingStatus(b));
-        if (statusCompare !== 0) return statusCompare;
-        const priorityA = getNumberMetadata(a, "reading_priority") || Number.POSITIVE_INFINITY;
-        const priorityB = getNumberMetadata(b, "reading_priority") || Number.POSITIVE_INFINITY;
-        return priorityA - priorityB;
-      });
-    const sortDone = (items: Entry[]) =>
-      [...items].sort((a, b) => {
-        const topicA = normalizeReadingTopic(getStringMetadata(a, "reading_topic"));
-        const topicB = normalizeReadingTopic(getStringMetadata(b, "reading_topic"));
-        const topicCompare = topicA.localeCompare(topicB, undefined, { sensitivity: "base" });
-        if (topicCompare !== 0) return topicCompare;
-        const favoriteCompare = Number(b.metadata.favorite === true) - Number(a.metadata.favorite === true);
-        if (favoriteCompare !== 0) return favoriteCompare;
-        const completedA = getCompletedDate(a);
-        const completedB = getCompletedDate(b);
-        if (!completedA && !completedB) return 0;
-        if (!completedA) return 1;
-        if (!completedB) return -1;
-        return new Date(completedA).getTime() - new Date(completedB).getTime();
-      });
-
     return {
-      active: sortReading(entries.filter((entry) => getReadingStatus(entry) !== "done")),
-      done: sortDone(entries.filter((entry) => getReadingStatus(entry) === "done")),
+      active: entries.filter((entry) => getReadingStatus(entry) !== "done").sort(compareReadingEntries),
+      done: entries.filter((entry) => getReadingStatus(entry) === "done").sort(compareReadingEntries),
     };
   }, [entries]);
 
