@@ -2,8 +2,27 @@ import { describe, expect, it } from "vitest";
 
 import {
   getBookTopicReadingEntries,
+  groupReadingEntriesByTopic,
   mergeBookReadingItemsIntoTopics,
 } from "@/lib/readingTopics";
+
+describe("groupReadingEntriesByTopic", () => {
+  it("combines linked and linkless entries under normalized topics", () => {
+    const entries = [
+      { title: "Linked", notes: "", category: "reading", metadata: { reading_topic: "  Finance  " } },
+      { title: "Standalone", notes: "", category: "reading", metadata: { reading_topic: "finance" } },
+      { title: "General note", notes: "", category: "reading", metadata: { reading_topic: "" } },
+    ];
+
+    expect(groupReadingEntriesByTopic(entries).map((group) => ({
+      title: group.title,
+      entries: group.entries.map((entry) => entry.title),
+    }))).toEqual([
+      { title: "Finance", entries: ["Linked", "Standalone"] },
+      { title: "General", entries: ["General note"] },
+    ]);
+  });
+});
 
 describe("getBookTopicReadingEntries", () => {
   it("matches the whole word book or books in reading topics regardless of status", () => {

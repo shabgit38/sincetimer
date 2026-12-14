@@ -4,6 +4,7 @@ import { useSearchParams } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
 import { deleteEntry, getAllEntries, insertEntry, updateEntry } from "@/lib/db";
+import { groupReadingEntriesByTopic } from "@/lib/readingTopics";
 import type { Entry, EntryPayload } from "@/types/entry";
 
 type ReadingStatus = "to_read" | "reading" | "done";
@@ -395,9 +396,16 @@ export default function Reading() {
         return new Date(completedA).getTime() - new Date(completedB).getTime();
       });
 
+    const activeEntries = sortReading(
+      entries.filter((entry) => getReadingStatus(entry) !== "done")
+    );
+    const activeTopics = groupReadingEntriesByTopic(activeEntries).map((group) => ({
+      ...group,
+      entries: sortReading(group.entries),
+    }));
+
     return {
-      notes: sortReading(entries.filter((entry) => getReadingStatus(entry) !== "done" && !getStringMetadata(entry, "reading_url"))),
-      links: sortReading(entries.filter((entry) => getReadingStatus(entry) !== "done" && getStringMetadata(entry, "reading_url"))),
+      activeTopics,
       done: sortDone(entries.filter((entry) => getReadingStatus(entry) === "done")),
     };
   }, [entries]);
@@ -621,75 +629,55 @@ export default function Reading() {
         <div className="rounded-2xl border border-dashed border-[#ff8080] bg-white p-8 text-sm text-stone-500 dark:border-[#ff8080] dark:bg-white/[0.04] xl:col-span-2">No reading links yet.</div>
       ) : (
         <>
-          <section className="rounded-2xl border border-[#ff8080] bg-white p-4 shadow-sm dark:border-[#ff8080] dark:bg-white/[0.04]">
-            <div className="mb-2 flex items-center gap-2">
-              <h3 className="text-base font-semibold text-stone-950 dark:text-stone-50">Topics without links</h3>
-              <span className="rounded-full border border-stone-200 px-2.5 py-0.5 text-xs font-semibold text-stone-600 dark:border-white/10 dark:text-stone-300">{columns.notes.length}</span>
+          <section className="space-y-4 xl:col-span-2">
+            <div className="flex items-center gap-2 px-1">
+              <h3 className="text-base font-semibold text-stone-950 dark:text-stone-50">Active topics</h3>
+              <span className="rounded-full border border-stone-200 px-2.5 py-0.5 text-xs font-semibold text-stone-600 dark:border-white/10 dark:text-stone-300">
+                {columns.activeTopics.reduce((count, group) => count + group.entries.length, 0)}
+              </span>
             </div>
-            {columns.notes.length === 0 ? (
-              <p className="py-4 text-sm text-stone-500 dark:text-stone-400">No standalone research notes.</p>
+            {columns.activeTopics.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-[#ff8080] bg-white p-8 text-sm text-stone-500 dark:border-[#ff8080] dark:bg-white/[0.04]">
+                No active reading items.
+              </div>
             ) : (
-              <ul className="space-y-3">
-                {columns.notes.map((entry) => (
-                  <li key={entry.id} className="space-y-3">
-                    <ReadingListItem
-                      entry={entry}
-                      onStatusChange={handleStatusChange}
-                      onToggleFavorite={handleToggleFavorite}
-                      onDelete={handleDelete}
-                      onStartEdit={startEditing}
-                      statusSaving={savingEntryId === entry.id}
-                      focused={focusedId === entry.id}
-                      itemRef={setItemRef(entry.id)}
-                    />
-                    {editingId === entry.id && editDraft ? (
-                      <ReadingEditForm
-                        draft={editDraft}
-                        saving={savingEntryId === entry.id}
-                        onChange={setEditDraft}
-                        onCancel={cancelEditing}
-                        onSave={() => void handleSaveEdit(entry)}
-                      />
-                    ) : null}
-                  </li>
+              <div className="grid gap-4 lg:grid-cols-2">
+                {columns.activeTopics.map((group) => (
+                  <section key={group.key} className="rounded-2xl border border-[#ff8080] bg-white p-4 shadow-sm dark:border-[#ff8080] dark:bg-white/[0.04]">
+                    <div className="mb-2 flex items-center gap-2">
+                      <h4 className="text-base font-semibold text-stone-950 dark:text-stone-50">{group.title}</h4>
+                      <span className="rounded-full border border-stone-200 px-2.5 py-0.5 text-xs font-semibold text-stone-600 dark:border-white/10 dark:text-stone-300">
+                        {group.entries.length}
+                      </span>
+                    </div>
+                    <ul className="space-y-3">
+                      {group.entries.map((entry) => (
+                        <li key={entry.id} className="space-y-3">
+                          <ReadingListItem
+                            entry={entry}
+                            onStatusChange={handleStatusChange}
+                            onToggleFavorite={handleToggleFavorite}
+                            onDelete={handleDelete}
+                            onStartEdit={startEditing}
+                            statusSaving={savingEntryId === entry.id}
+                            focused={focusedId === entry.id}
+                            itemRef={setItemRef(entry.id)}
+                          />
+                          {editingId === entry.id && editDraft ? (
+                            <ReadingEditForm
+                              draft={editDraft}
+                              saving={savingEntryId === entry.id}
+                              onChange={setEditDraft}
+                              onCancel={cancelEditing}
+                              onSave={() => void handleSaveEdit(entry)}
+                            />
+                          ) : null}
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
                 ))}
-              </ul>
-            )}
-          </section>
-
-          <section className="rounded-2xl border border-[#ff8080] bg-white p-4 shadow-sm dark:border-[#ff8080] dark:bg-white/[0.04]">
-            <div className="mb-2 flex items-center gap-2">
-              <h3 className="text-base font-semibold text-stone-950 dark:text-stone-50">Topics with links</h3>
-              <span className="rounded-full border border-stone-200 px-2.5 py-0.5 text-xs font-semibold text-stone-600 dark:border-white/10 dark:text-stone-300">{columns.links.length}</span>
-            </div>
-            {columns.links.length === 0 ? (
-              <p className="py-4 text-sm text-stone-500 dark:text-stone-400">No linked reading items.</p>
-            ) : (
-              <ul className="space-y-3">
-                {columns.links.map((entry) => (
-                  <li key={entry.id} className="space-y-3">
-                    <ReadingListItem
-                      entry={entry}
-                      onStatusChange={handleStatusChange}
-                      onToggleFavorite={handleToggleFavorite}
-                      onDelete={handleDelete}
-                      onStartEdit={startEditing}
-                      statusSaving={savingEntryId === entry.id}
-                      focused={focusedId === entry.id}
-                      itemRef={setItemRef(entry.id)}
-                    />
-                    {editingId === entry.id && editDraft ? (
-                      <ReadingEditForm
-                        draft={editDraft}
-                        saving={savingEntryId === entry.id}
-                        onChange={setEditDraft}
-                        onCancel={cancelEditing}
-                        onSave={() => void handleSaveEdit(entry)}
-                      />
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
+              </div>
             )}
           </section>
 
