@@ -125,8 +125,27 @@ function ExpensePlanner() {
     });
   };
 
-  const saveExpense = () => {
-    if (!draft) return;
+  const persistDefaults = async (
+    rows: readonly ExpenseItem[],
+    successMessage: string,
+    errorMessage: string,
+  ) => {
+    setIsSavingDefaults(true);
+    setError(null);
+    setStatus(null);
+    try {
+      await saveExpenseDefaults(rows);
+      setStatus(successMessage);
+    } catch (saveError) {
+      console.error(saveError);
+      setError(errorMessage);
+    } finally {
+      setIsSavingDefaults(false);
+    }
+  };
+
+  const saveExpense = async () => {
+    if (!draft || isLoadingDefaults || isSavingDefaults) return;
     const validationError = validateExpense(draft);
     if (validationError) {
       setError(validationError);
@@ -139,22 +158,32 @@ function ExpensePlanner() {
       return;
     }
     const savedExpense = { ...draft, name: draft.name.trim() };
-    setExpenses((current) => updateExpense(current, savedExpense));
+    const updatedExpenses = updateExpense(expenses, savedExpense);
+    setExpenses(updatedExpenses);
     setEditingId(null);
     setDraft(null);
     setIsNewExpense(false);
-    setError(null);
+    await persistDefaults(
+      updatedExpenses,
+      "Expense saved and defaults updated.",
+      "Expense saved locally, but defaults could not be updated.",
+    );
   };
 
-  const removeExpense = (expenseId: string) => {
-    setExpenses((current) => deleteExpense(current, expenseId));
-    setStatus(null);
+  const removeExpense = async (expenseId: string) => {
+    if (isLoadingDefaults || isSavingDefaults) return;
+    const updatedExpenses = deleteExpense(expenses, expenseId);
+    setExpenses(updatedExpenses);
     if (editingId === expenseId) {
       setEditingId(null);
       setDraft(null);
       setIsNewExpense(false);
-      setError(null);
     }
+    await persistDefaults(
+      updatedExpenses,
+      "Expense deleted and defaults updated.",
+      "Expense deleted locally, but defaults could not be updated.",
+    );
   };
 
   const toggleActive = (expense: ExpenseItem) => {
@@ -164,18 +193,7 @@ function ExpensePlanner() {
 
   const saveDefaults = async () => {
     if (isLoadingDefaults || isSavingDefaults || editingId !== null) return;
-    setIsSavingDefaults(true);
-    setError(null);
-    setStatus(null);
-    try {
-      await saveExpenseDefaults(expenses);
-      setStatus("Current expense rows saved as your defaults.");
-    } catch (saveError) {
-      console.error(saveError);
-      setError("Unable to save expense defaults.");
-    } finally {
-      setIsSavingDefaults(false);
-    }
+    await persistDefaults(expenses, "Current expense rows saved as your defaults.", "Unable to save expense defaults.");
   };
 
   return (
@@ -332,7 +350,7 @@ function ExpensePlanner() {
                     <td className="px-3 py-2">
                       {isEditing ? (
                         <div className="flex gap-1">
-                          <button type="button" onClick={saveExpense} className="rounded-md bg-emerald-100 px-2 py-1 text-xs font-semibold text-emerald-900 dark:bg-emerald-900/50 dark:text-emerald-100">Save</button>
+                          <button type="button" disabled={isLoadingDefaults || isSavingDefaults} onClick={saveExpense} className="rounded-md bg-emerald-100 px-2 py-1 text-xs font-semibold text-emerald-900 disabled:opacity-50 dark:bg-emerald-900/50 dark:text-emerald-100">Save</button>
                           <button type="button" onClick={cancelEdit} className="rounded-md px-2 py-1 text-xs text-stone-600 hover:bg-stone-100 dark:text-stone-300 dark:hover:bg-white/[0.06]">Cancel</button>
                         </div>
                       ) : (
