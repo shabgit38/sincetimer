@@ -700,7 +700,7 @@ function CompactDashboardListItem({
               {entry.title}
             </h4>
             <span
-              className="text-sm font-semibold tracking-tight text-stone-500 dark:text-stone-400"
+              className="text-[11px] text-stone-500 dark:text-stone-400"
               aria-label={durationDescription}
               title={durationDescription}
             >
