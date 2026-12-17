@@ -16,6 +16,7 @@ import {
 import { computeTimeSummary, formatYearMonthDayDuration } from "@/lib/timeUtils";
 import { isEntryPaused } from "@/lib/entryPause";
 import { getReadingBooks } from "@/lib/readingBooks";
+import { compareReadingEntries } from "@/lib/readingSort";
 import {
   getAllEntries,
   getAreas,
@@ -1041,7 +1042,7 @@ function ReadingDashboardListItem({
 }
 
 function ReadingDashboardRows({ entries, onOpen, onToggleFavorite, onStatusChange, onSaveNotes, onSetHistoryRetention, favoriteSavingIds, statusSavingIds, notesSavingIds, historyRetentionSavingIds }: { entries: Entry[]; onOpen: (entry: Entry) => void; onToggleFavorite: (entry: Entry) => void; onStatusChange: (entry: Entry, status: ReadingStatus) => void; onSaveNotes: (entry: Entry, notes: string) => Promise<void>; onSetHistoryRetention: (entry: Entry, choice: HistoryRetentionChoice) => void; favoriteSavingIds: Set<string>; statusSavingIds: Set<string>; notesSavingIds: Set<string>; historyRetentionSavingIds: Set<string> }) {
-  const visibleEntries = entries.slice(0, 3);
+  const visibleEntries = entries;
 
   return (
     <div className="p-4">
@@ -1749,7 +1750,7 @@ export default function Dashboard({ searchQuery = "" }: DashboardProps) {
       {
         title: "Reading list",
         description: "Links and topics waiting for focused reading.",
-        entries: sortDashboardGroup(readingList, planSessionsByEntryId, sortOption),
+        entries: [...readingList].sort(compareReadingEntries),
       },
       {
         title: "Due soon",
