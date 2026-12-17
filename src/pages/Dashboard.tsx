@@ -1807,7 +1807,7 @@ export default function Dashboard({ searchQuery = "" }: DashboardProps) {
     />
   );
   const topRowGroups = entryGroups.slice(0, 2).filter((group) => group.entries.length > 0);
-  const remainingGroups = entryGroups.slice(2);
+  const remainingGroups = entryGroups.slice(2).filter((group) => group.entries.length > 0);
   const topRowLayout =
     topRowGroups.length === 2
       ? "grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]"
@@ -1932,7 +1932,11 @@ export default function Dashboard({ searchQuery = "" }: DashboardProps) {
         ) : (
           <div className="space-y-10">
             <div className={topRowLayout}>{topRowGroups.map(renderEntrySection)}</div>
-            {remainingGroups.map(renderEntrySection)}
+            {remainingGroups.length > 0 ? (
+              <div className="grid items-start gap-6 lg:grid-cols-2">
+                {remainingGroups.map(renderEntrySection)}
+              </div>
+            ) : null}
           </div>
         )}
       </div>
