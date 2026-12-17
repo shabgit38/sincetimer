@@ -746,14 +746,9 @@ function CompactDashboardListItem({
             </span>
           ) : null}
           {isPlan && goalMetrics ? (
-            <>
-              <span className="rounded-xl border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
-                {goalMetrics.completionRate}%
-              </span>
-              <span className="rounded-xl border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
-                {goalMetrics.completed}/{goalMetrics.total}
-              </span>
-            </>
+            <span className="rounded-xl border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
+              {goalMetrics.completionRate}% · {goalMetrics.completed}/{goalMetrics.total}
+            </span>
           ) : null}
           {isPurchase && entry.price !== null ? (
             <span className="rounded-full bg-stone-100 px-2 py-0.5 font-medium text-stone-600 dark:bg-white/[0.06] dark:text-stone-300">
