@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   getCurrentWeekWindow,
+  getWeeklyActivityCounts,
   getWeeklyItemStatuses,
   isDateWithinCurrentWeek,
 } from "./weeklyStatus";
@@ -73,5 +74,22 @@ describe("getWeeklyItemStatuses", () => {
     ], window, now);
 
     expect(statuses.get("task")).toBe("missed");
+  });
+});
+
+describe("getWeeklyActivityCounts", () => {
+  it("counts missed and scheduled activities within the current week", () => {
+    const now = new Date(2026, 9, 28, 12);
+    const window = getCurrentWeekWindow(now);
+    const counts = getWeeklyActivityCounts([
+      { entryId: "missed-task", date: new Date(2026, 9, 27, 9).toISOString(), status: "due" },
+      { entryId: "missed-session", date: new Date(2026, 9, 26, 9).toISOString(), status: "missed" },
+      { entryId: "today", date: new Date(2026, 9, 28, 9).toISOString(), status: "due" },
+      { entryId: "upcoming", date: new Date(2026, 9, 29, 9).toISOString(), status: "due" },
+      { entryId: "completed", date: new Date(2026, 9, 27, 9).toISOString(), status: "done" },
+      { entryId: "previous-week", date: new Date(2026, 9, 25, 9).toISOString(), status: "due" },
+    ], window, now);
+
+    expect(counts).toEqual({ missed: 2, scheduled: 2 });
   });
 });

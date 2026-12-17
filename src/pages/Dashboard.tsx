@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/currency";
 import {
   getCurrentWeekWindow,
+  getWeeklyActivityCounts,
   getWeeklyItemStatuses,
   isDateWithinCurrentWeek,
   type WeeklyActivity,
@@ -1652,6 +1653,10 @@ export default function Dashboard({ searchQuery = "" }: DashboardProps) {
     () => getWeeklyItemStatuses(weeklyActivities, currentWeekWindow, reviewDate),
     [weeklyActivities, currentWeekWindow, reviewDate]
   );
+  const weeklyActivityCounts = useMemo(
+    () => getWeeklyActivityCounts(weeklyActivities, currentWeekWindow, reviewDate),
+    [weeklyActivities, currentWeekWindow, reviewDate]
+  );
 
   const filteredEntries = useMemo(() => {
     const normalizedSearch = searchQuery.trim().toLocaleLowerCase();
@@ -1823,6 +1828,20 @@ export default function Dashboard({ searchQuery = "" }: DashboardProps) {
       </div>
 
       <div className="order-2 min-w-0 lg:order-1">
+        {!loading && !error ? (
+          <section
+            aria-label="This week’s item counts"
+            className="mb-6 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-2xl border border-stone-200 bg-white px-4 py-3 shadow-sm dark:border-white/10 dark:bg-white/[0.04]"
+          >
+            <h2 className="text-sm font-semibold text-stone-950 dark:text-stone-50">This week</h2>
+            <p className="text-sm text-rose-700 dark:text-rose-200">
+              Missed <span className="font-semibold">{weeklyActivityCounts.missed}</span>
+            </p>
+            <p className="text-sm text-amber-700 dark:text-amber-200">
+              Scheduled <span className="font-semibold">{weeklyActivityCounts.scheduled}</span>
+            </p>
+          </section>
+        ) : null}
         {retentionWarnings.length > 0 ? (
           <section className="mb-6 rounded-2xl border border-amber-300 bg-amber-50 p-4 shadow-sm dark:border-amber-400/30 dark:bg-amber-950/20">
             <h2 className="text-sm font-semibold text-amber-900 dark:text-amber-200">History deletion approaching</h2>
