@@ -369,10 +369,9 @@ function getEntrySearchText(entry: Entry) {
 
 function formatShortDuration(entryDate: string) {
   return formatYearMonthDayDuration(entryDate)
-    .replace(/ ago$/, "")
-    .replace(/\byears?\b/g, "yr")
-    .replace(/\bmonths?\b/g, "mnth")
-    .replace(/\bdays?\b/g, "dys");
+    .replace(/\byears?\b/g, "y")
+    .replace(/\bmonths?\b/g, "mo")
+    .replace(/\bdays?\b/g, "d");
 }
 
 function getAddEntryPath(area: string, category: string) {
@@ -562,6 +561,14 @@ function getDueCopy(entry: Entry) {
       summary,
     };
   }
+  if (summary.nextDueIn === 1) {
+    return {
+      tone: "soon",
+      label: "Due tomorrow",
+      detail: "Coming up",
+      summary,
+    };
+  }
   if ((summary.nextDueIn ?? 0) <= 7) {
     return {
       tone: "soon",
@@ -654,6 +661,7 @@ function CompactDashboardListItem({
         ? "since last done"
         : "since start"
       : "since last logged";
+  const durationDescription = `${formatYearMonthDayDuration(durationDate)} (${durationLabel})`;
   const latestCompletedDate = isPlan ? planLastDoneDate : latestSubscriptionLogDate ?? null;
   const borderClass = {
     favorite: "!border-amber-400/35 dark:!border-amber-400/25",
@@ -666,8 +674,8 @@ function CompactDashboardListItem({
   }[accent];
 
   return (
-    <li className={`border-b py-3 last:border-b-0 sm:py-2 ${borderClass}`}>
-      <div className="relative flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+    <li className={`border-b py-2 last:border-b-0 sm:py-1.5 ${borderClass}`}>
+      <div className="relative flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-2">
         <button
           type="button"
           className={`absolute right-0 top-0 grid h-7 w-7 shrink-0 place-items-center rounded-lg border transition disabled:cursor-not-allowed disabled:opacity-60 sm:static ${
@@ -691,16 +699,19 @@ function CompactDashboardListItem({
             <h4 className="min-w-0 max-w-full break-words text-base font-medium leading-snug text-stone-950 sm:truncate dark:text-stone-50">
               {entry.title}
             </h4>
-            <span className="text-lg font-semibold tracking-tight text-stone-950 dark:text-stone-50">
+            <span
+              className="text-sm font-semibold tracking-tight text-stone-950 dark:text-stone-50"
+              aria-label={durationDescription}
+              title={durationDescription}
+            >
               {formatShortDuration(durationDate)}
             </span>
-            <span className="text-xs text-stone-500 dark:text-stone-400">{durationLabel}</span>
           </div>
         </button>
 
         <div className="flex flex-wrap items-center gap-1.5 text-[11px] sm:shrink-0 sm:justify-end">
           {entry.next_due_date || isPlan || isEntryPaused(entry.metadata) ? (
-            <span className={`rounded-xl border px-2.5 py-1.5 text-xs font-medium ${getToneClasses(due.tone, accent === "favorite")}`}>
+            <span className={`rounded-xl border px-2 py-1 text-[11px] font-medium ${getToneClasses(due.tone, accent === "favorite")}`}>
               {due.label}
             </span>
           ) : null}
@@ -746,7 +757,7 @@ function CompactDashboardListItem({
             </span>
           ) : null}
           {isPlan && goalMetrics ? (
-            <span className="rounded-xl border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
+            <span className="rounded-xl border border-emerald-300 bg-emerald-50 px-2 py-1 text-[11px] font-medium text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
               {goalMetrics.completionRate}% · {goalMetrics.completed}/{goalMetrics.total}
             </span>
           ) : null}
@@ -867,8 +878,8 @@ function CompactDashboardList({
   }[accent];
 
   return (
-    <div className="p-4">
-      <ul className={`rounded-xl border px-4 py-1 shadow-sm ${shellClass}`}>
+    <div className="p-3">
+      <ul className={`rounded-xl border px-3 py-0.5 shadow-sm ${shellClass}`}>
         {entries.map((entry) => (
           <CompactDashboardListItem
             key={entry.id}
@@ -1164,19 +1175,19 @@ function EntrySection({
     <section className={`${isReadingSection ? "overflow-visible" : "overflow-hidden"} rounded-2xl border border-stone-200 bg-white shadow-sm ${tone.shell} ${purpleDarkShell}`}>
       <button
         type="button"
-        className={`flex w-full items-center justify-between gap-4 border-b border-stone-200 bg-stone-50 px-4 py-3 text-left transition ${tone.header} ${purpleDarkHeader}`}
+        className={`flex w-full items-center justify-between gap-4 border-b border-stone-200 bg-stone-50 px-4 py-2.5 text-left transition ${tone.header} ${purpleDarkHeader}`}
         onClick={onToggle}
         aria-expanded={!collapsed}
       >
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="text-base font-semibold tracking-tight text-stone-950 dark:text-stone-50">{group.title}</h3>
+          <h3 className="text-sm font-semibold tracking-tight text-stone-950 dark:text-stone-50">{group.title}</h3>
           {isReadingSection ? null : (
             <span className={`rounded-full border border-stone-200 px-2.5 py-0.5 text-xs font-semibold text-stone-600 ${tone.count} ${purpleDarkCount}`}>
               {group.entries.length}
             </span>
           )}
         </div>
-        <ChevronDown className={`h-4 w-4 shrink-0 text-stone-500 transition ${tone.chevron} ${purpleDarkChevron} ${collapsed ? "" : "rotate-180"}`} />
+        <ChevronDown className={`h-3.5 w-3.5 shrink-0 text-stone-400 transition ${tone.chevron} ${purpleDarkChevron} ${collapsed ? "" : "rotate-180"}`} />
       </button>
       {collapsed ? null : isReadingSection ? (
         <ReadingDashboardRows entries={group.entries} onOpen={onOpen} onToggleFavorite={onToggleFavorite} onStatusChange={onSetReadingStatus} onSaveNotes={onSaveReadingNotes} onSetHistoryRetention={onSetHistoryRetention} favoriteSavingIds={favoriteSavingIds} statusSavingIds={readingStatusSavingIds} notesSavingIds={readingNotesSavingIds} historyRetentionSavingIds={historyRetentionSavingIds} />
