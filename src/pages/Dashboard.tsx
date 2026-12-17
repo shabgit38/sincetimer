@@ -7,6 +7,10 @@ import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/currency";
 import { sortDashboardEntries, type DashboardSortOption } from "@/lib/dashboardSort";
 import {
+  selectDashboardReadingEntries,
+  sortUnscheduledDashboardEntries,
+} from "@/lib/dashboardSectionRules";
+import {
   getCurrentWeekWindow,
   getWeeklyItemCounts,
   isDateWithinCurrentWeek,
@@ -16,7 +20,6 @@ import {
 import { computeTimeSummary, formatYearMonthDayDuration } from "@/lib/timeUtils";
 import { isEntryPaused } from "@/lib/entryPause";
 import { getReadingBooks } from "@/lib/readingBooks";
-import { compareReadingEntries } from "@/lib/readingSort";
 import {
   getAllEntries,
   getAreas,
@@ -1711,7 +1714,7 @@ export default function Dashboard({ searchQuery = "" }: DashboardProps) {
       const dueDate = isPlanEntry(entry) ? planSession?.session_date ?? null : entry.next_due_date;
       const summary = computeTimeSummary(entry.entry_date, dueDate);
       if (isReadingEntry(entry)) {
-        if (getReadingStatus(entry) !== "done") readingList.push(entry);
+        readingList.push(entry);
         return;
       }
       if (isEntryPaused(entry.metadata)) {
@@ -1750,7 +1753,7 @@ export default function Dashboard({ searchQuery = "" }: DashboardProps) {
       {
         title: "Reading list",
         description: "Links and topics waiting for focused reading.",
-        entries: [...readingList].sort(compareReadingEntries),
+        entries: selectDashboardReadingEntries(readingList),
       },
       {
         title: "Due soon",
@@ -1770,10 +1773,10 @@ export default function Dashboard({ searchQuery = "" }: DashboardProps) {
       {
         title: "Unscheduled",
         description: "Tracked memories without a next due date.",
-        entries: sortDashboardGroup(unscheduled, planSessionsByEntryId, sortOption),
+        entries: sortUnscheduledDashboardEntries(unscheduled, latestSubscriptionLogDates),
       },
     ];
-  }, [filteredEntries, planSessionsByEntryId, sortOption]);
+  }, [filteredEntries, latestSubscriptionLogDates, planSessionsByEntryId, sortOption]);
 
   const renderEntrySection = (group: EntryGroup) => (
     <EntrySection

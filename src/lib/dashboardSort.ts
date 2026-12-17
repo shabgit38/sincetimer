@@ -3,7 +3,7 @@ import type { Entry } from "@/types/entry";
 
 export type DashboardSortOption = "created" | "overdue" | "area";
 
-function compareAreaCategoryTitle(a: Entry, b: Entry) {
+export function compareDashboardAreaCategoryTitle(a: Entry, b: Entry) {
   return (
     a.area.localeCompare(b.area) ||
     a.category.localeCompare(b.category) ||
@@ -17,7 +17,7 @@ export function sortDashboardEntries(
   getDueDate: (entry: Entry) => string | null
 ): Entry[] {
   if (sortOption === "area") {
-    return [...entries].sort(compareAreaCategoryTitle);
+    return [...entries].sort(compareDashboardAreaCategoryTitle);
   }
 
   if (sortOption === "overdue") {
@@ -32,7 +32,7 @@ export function sortDashboardEntries(
         : Number.POSITIVE_INFINITY;
 
       if (aDue !== bDue) return aDue - bDue;
-      return compareAreaCategoryTitle(a, b);
+      return compareDashboardAreaCategoryTitle(a, b);
     });
   }
 
