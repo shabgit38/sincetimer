@@ -10,6 +10,29 @@ type GeneratePlanSessionsInput = {
   schedule: PlanScheduleConfig;
 };
 
+export function getScheduledWeekdayLabels(scheduleConfig: unknown): string[] {
+  if (
+    typeof scheduleConfig !== "object" ||
+    scheduleConfig === null ||
+    Array.isArray(scheduleConfig)
+  ) {
+    return [];
+  }
+
+  const schedule = scheduleConfig as Partial<PlanScheduleConfig>;
+  if (schedule.mode !== "weekdays" || !Array.isArray(schedule.weekdays)) return [];
+
+  const weekdays = schedule.weekdays.filter(
+    (weekday): weekday is number =>
+      typeof weekday === "number" && Number.isInteger(weekday) && weekday >= 0 && weekday <= 6
+  );
+  const formatWeekday = new Intl.DateTimeFormat(undefined, { weekday: "long" });
+
+  return [...new Set(weekdays)]
+    .sort((a, b) => a - b)
+    .map((weekday) => formatWeekday.format(new Date(2023, 0, weekday + 1)));
+}
+
 function getSessionType(planType: PlanType): PlanSessionType {
   if (planType === "habit") return "habit";
   if (planType === "practice") return "practice";

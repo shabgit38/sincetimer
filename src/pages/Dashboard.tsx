@@ -7,10 +7,11 @@ import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/currency";
 import {
   getCurrentWeekWindow,
-  getWeeklyActivityCounts,
+  getWeeklyItemCounts,
   getWeeklyItemStatuses,
   isDateWithinCurrentWeek,
   type WeeklyActivity,
+  type WeeklyItemCounts,
   type WeeklyItemStatus,
 } from "@/lib/weeklyStatus";
 import { computeTimeSummary, formatYearMonthDayDuration } from "@/lib/timeUtils";
@@ -594,6 +595,7 @@ function CompactDashboardListItem({
   planSessions = [],
   latestSubscriptionLogDate,
   weeklyStatus,
+  weeklyItemCounts,
   onOpen,
   onToggleFavorite,
   onMarkDone,
@@ -615,6 +617,7 @@ function CompactDashboardListItem({
   planSessions?: PlanSession[];
   latestSubscriptionLogDate?: string;
   weeklyStatus?: WeeklyItemStatus;
+  weeklyItemCounts?: WeeklyItemCounts;
   onOpen: () => void;
   onToggleFavorite: () => void;
   onMarkDone: () => void;
@@ -714,13 +717,18 @@ function CompactDashboardListItem({
               Completed · {formatCompletedDate(latestCompletedDate)}
             </span>
           ) : null}
-          {weeklyStatus ? (
+          {weeklyStatus === "completed" ? (
+            <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-200">
+              Completed this week
+            </span>
+          ) : null}
+          {weeklyItemCounts && weeklyItemCounts.scheduled > 0 ? (
             <span className={`rounded-full px-2 py-0.5 font-medium ${
-              weeklyStatus === "missed"
+              weeklyItemCounts.missed > 0
                 ? "bg-rose-50 text-rose-700 dark:bg-rose-400/10 dark:text-rose-200"
-                : "bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-200"
+                : "bg-stone-100 text-stone-600 dark:bg-white/[0.06] dark:text-stone-300"
             }`}>
-              {weeklyStatus === "missed" ? "Missed this week" : "Completed this week"}
+              {weeklyItemCounts.missed}/{weeklyItemCounts.scheduled} missed wkly
             </span>
           ) : null}
           {isPurchase && entry.price !== null ? (
@@ -817,6 +825,7 @@ function CompactDashboardList({
   planSessionsByEntryId,
   latestSubscriptionLogDates,
   weeklyStatusByEntryId,
+  weeklyItemCountsByEntryId,
   onOpen,
   onToggleFavorite,
   onMarkDone,
@@ -838,6 +847,7 @@ function CompactDashboardList({
   planSessionsByEntryId: Map<string, PlanSession[]>;
   latestSubscriptionLogDates: Record<string, string>;
   weeklyStatusByEntryId: Map<string, WeeklyItemStatus>;
+  weeklyItemCountsByEntryId: Map<string, WeeklyItemCounts>;
   onOpen: (entry: Entry) => void;
   onToggleFavorite: (entry: Entry) => void;
   onMarkDone: (entry: Entry) => void;
@@ -875,6 +885,7 @@ function CompactDashboardList({
             planSessions={planSessionsByEntryId.get(entry.id) ?? []}
             latestSubscriptionLogDate={latestSubscriptionLogDates[entry.id]}
             weeklyStatus={weeklyStatusByEntryId.get(entry.id)}
+            weeklyItemCounts={weeklyItemCountsByEntryId.get(entry.id)}
             onOpen={() => onOpen(entry)}
             onToggleFavorite={() => onToggleFavorite(entry)}
             onMarkDone={() => onMarkDone(entry)}
@@ -1096,6 +1107,7 @@ type EntrySectionProps = {
   planSessionsByEntryId: Map<string, PlanSession[]>;
   latestSubscriptionLogDates: Record<string, string>;
   weeklyStatusByEntryId: Map<string, WeeklyItemStatus>;
+  weeklyItemCountsByEntryId: Map<string, WeeklyItemCounts>;
   onToggle: () => void;
   onOpen: (entry: Entry) => void;
   onToggleFavorite: (entry: Entry) => void;
@@ -1124,6 +1136,7 @@ function EntrySection({
   planSessionsByEntryId,
   latestSubscriptionLogDates,
   weeklyStatusByEntryId,
+  weeklyItemCountsByEntryId,
   onToggle,
   onOpen,
   onToggleFavorite,
@@ -1185,6 +1198,7 @@ function EntrySection({
           planSessionsByEntryId={planSessionsByEntryId}
           latestSubscriptionLogDates={latestSubscriptionLogDates}
           weeklyStatusByEntryId={weeklyStatusByEntryId}
+          weeklyItemCountsByEntryId={weeklyItemCountsByEntryId}
           onOpen={onOpen}
           onToggleFavorite={onToggleFavorite}
           onMarkDone={onMarkDone}
@@ -1653,8 +1667,8 @@ export default function Dashboard({ searchQuery = "" }: DashboardProps) {
     () => getWeeklyItemStatuses(weeklyActivities, currentWeekWindow, reviewDate),
     [weeklyActivities, currentWeekWindow, reviewDate]
   );
-  const weeklyActivityCounts = useMemo(
-    () => getWeeklyActivityCounts(weeklyActivities, currentWeekWindow, reviewDate),
+  const weeklyItemCountsByEntryId = useMemo(
+    () => getWeeklyItemCounts(weeklyActivities, currentWeekWindow, reviewDate),
     [weeklyActivities, currentWeekWindow, reviewDate]
   );
 
@@ -1828,20 +1842,6 @@ export default function Dashboard({ searchQuery = "" }: DashboardProps) {
       </div>
 
       <div className="order-2 min-w-0 lg:order-1">
-        {!loading && !error ? (
-          <section
-            aria-label="This week’s item counts"
-            className="mb-6 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-2xl border border-stone-200 bg-white px-4 py-3 shadow-sm dark:border-white/10 dark:bg-white/[0.04]"
-          >
-            <h2 className="text-sm font-semibold text-stone-950 dark:text-stone-50">This week</h2>
-            <p className="text-sm text-rose-700 dark:text-rose-200">
-              Missed <span className="font-semibold">{weeklyActivityCounts.missed}</span>
-            </p>
-            <p className="text-sm text-amber-700 dark:text-amber-200">
-              Scheduled <span className="font-semibold">{weeklyActivityCounts.scheduled}</span>
-            </p>
-          </section>
-        ) : null}
         {retentionWarnings.length > 0 ? (
           <section className="mb-6 rounded-2xl border border-amber-300 bg-amber-50 p-4 shadow-sm dark:border-amber-400/30 dark:bg-amber-950/20">
             <h2 className="text-sm font-semibold text-amber-900 dark:text-amber-200">History deletion approaching</h2>
@@ -1887,6 +1887,7 @@ export default function Dashboard({ searchQuery = "" }: DashboardProps) {
                 planSessionsByEntryId={planSessionsByEntryId}
                 latestSubscriptionLogDates={latestSubscriptionLogDates}
                 weeklyStatusByEntryId={weeklyStatusByEntryId}
+                weeklyItemCountsByEntryId={weeklyItemCountsByEntryId}
                 onToggle={() => toggleSection(group.title)}
                 onOpen={(entry) =>
                   navigate(isPlanEntry(entry) ? `/goals?focus=${encodeURIComponent(entry.id)}` : isReadingEntry(entry) ? `/reading?focus=${entry.id}` : `/entry/${entry.id}`)

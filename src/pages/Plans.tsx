@@ -5,6 +5,7 @@ import { Link, useSearchParams } from "react-router-dom";
 
 import PlanCalendar from "@/components/plans/PlanCalendar";
 import { deleteEntry, updateEntry } from "@/lib/db";
+import { getScheduledWeekdayLabels } from "@/lib/planScheduler";
 import {
   deletePlanSession,
   getPlanMetrics,
@@ -331,6 +332,7 @@ export default function Plans() {
             const expanded = expandedPlanIds.has(entry.id);
             const due = getPlanDueCopy(entry, metrics.nextSession);
             const dateRange = getPlanDateRange(entry);
+            const scheduledWeekdays = getScheduledWeekdayLabels(entry.metadata.schedule_config);
 
             return (
               <article id={`goal-${entry.id}`} key={entry.id} className="scroll-mt-24 rounded-2xl border border-stone-200 bg-white shadow-sm dark:border-white/10 dark:bg-white/[0.04]">
@@ -360,7 +362,16 @@ export default function Plans() {
                           onClick={() => togglePlan(entry.id)}
                           aria-expanded={expanded}
                         >
-                          <span className="w-full min-w-0 truncate text-xl font-semibold text-stone-950 dark:text-stone-50 sm:w-auto">{entry.title}</span>
+                          <span className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
+                            <span className="min-w-0 truncate text-xl font-semibold text-stone-950 dark:text-stone-50">
+                              {entry.title}
+                            </span>
+                            {scheduledWeekdays.length > 0 ? (
+                              <span className="shrink-0 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-[11px] font-medium text-sky-700 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-200">
+                                {scheduledWeekdays.join(", ")}
+                              </span>
+                            ) : null}
+                          </span>
                           {dateRange ? (
                             <span className="shrink-0 rounded-full border border-stone-200 bg-stone-50 px-2.5 py-1 text-[11px] font-medium text-stone-600 dark:border-white/10 dark:bg-white/[0.04] dark:text-stone-300">
                               {dateRange}

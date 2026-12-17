@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   getCurrentWeekWindow,
-  getWeeklyActivityCounts,
+  getWeeklyItemCounts,
   getWeeklyItemStatuses,
   isDateWithinCurrentWeek,
 } from "./weeklyStatus";
@@ -77,19 +77,24 @@ describe("getWeeklyItemStatuses", () => {
   });
 });
 
-describe("getWeeklyActivityCounts", () => {
-  it("counts missed and scheduled activities within the current week", () => {
+describe("getWeeklyItemCounts", () => {
+  it("counts missed occurrences against all scheduled occurrences per item", () => {
     const now = new Date(2026, 9, 28, 12);
     const window = getCurrentWeekWindow(now);
-    const counts = getWeeklyActivityCounts([
-      { entryId: "missed-task", date: new Date(2026, 9, 27, 9).toISOString(), status: "due" },
-      { entryId: "missed-session", date: new Date(2026, 9, 26, 9).toISOString(), status: "missed" },
-      { entryId: "today", date: new Date(2026, 9, 28, 9).toISOString(), status: "due" },
-      { entryId: "upcoming", date: new Date(2026, 9, 29, 9).toISOString(), status: "due" },
-      { entryId: "completed", date: new Date(2026, 9, 27, 9).toISOString(), status: "done" },
+    const counts = getWeeklyItemCounts([
+      { entryId: "reading", date: new Date(2026, 9, 26, 9).toISOString(), status: "due" },
+      { entryId: "reading", date: new Date(2026, 9, 27, 9).toISOString(), status: "due" },
+      { entryId: "reading", date: new Date(2026, 9, 27, 10).toISOString(), status: "missed" },
+      { entryId: "reading", date: new Date(2026, 9, 28, 9).toISOString(), status: "done" },
+      { entryId: "reading", date: new Date(2026, 9, 29, 9).toISOString(), status: "due" },
+      { entryId: "practice", date: new Date(2026, 9, 29, 9).toISOString(), status: "due" },
+      { entryId: "practice", date: new Date(2026, 9, 30, 9).toISOString(), status: "due" },
       { entryId: "previous-week", date: new Date(2026, 9, 25, 9).toISOString(), status: "due" },
     ], window, now);
 
-    expect(counts).toEqual({ missed: 2, scheduled: 2 });
+    expect(counts).toEqual(new Map([
+      ["reading", { missed: 3, scheduled: 5 }],
+      ["practice", { missed: 0, scheduled: 2 }],
+    ]));
   });
 });

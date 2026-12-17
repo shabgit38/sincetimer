@@ -13,7 +13,7 @@ export interface WeeklyActivity {
 
 export type WeeklyItemStatus = "completed" | "missed";
 
-export interface WeeklyActivityCounts {
+export interface WeeklyItemCounts {
   missed: number;
   scheduled: number;
 }
@@ -69,25 +69,24 @@ export function getWeeklyItemStatuses(
   );
 }
 
-export function getWeeklyActivityCounts(
+export function getWeeklyItemCounts(
   activities: WeeklyActivity[],
   window: CurrentWeekWindow,
   now: Date
-): WeeklyActivityCounts {
+): Map<string, WeeklyItemCounts> {
   const today = new Date(now);
   today.setHours(0, 0, 0, 0);
-  const counts: WeeklyActivityCounts = { missed: 0, scheduled: 0 };
+  const countsByEntryId = new Map<string, WeeklyItemCounts>();
 
   activities.forEach((activity) => {
     const date = new Date(activity.date);
     if (Number.isNaN(date.getTime()) || date < window.start || date > window.end) return;
 
-    if (activity.status === "missed" || (activity.status === "due" && date < today)) {
-      counts.missed += 1;
-    } else if (activity.status === "due") {
-      counts.scheduled += 1;
-    }
+    const counts = countsByEntryId.get(activity.entryId) ?? { missed: 0, scheduled: 0 };
+    counts.scheduled += 1;
+    if (activity.status === "missed" || (activity.status === "due" && date < today)) counts.missed += 1;
+    countsByEntryId.set(activity.entryId, counts);
   });
 
-  return counts;
+  return countsByEntryId;
 }
