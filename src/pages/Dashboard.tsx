@@ -1,5 +1,5 @@
 import { differenceInCalendarDays, parseISO } from "date-fns";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ExternalLink, Info, MessageSquarePlus, Plus, Save as SaveIcon, Star, X } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 
@@ -1232,6 +1232,8 @@ export default function Dashboard({ searchQuery = "" }: DashboardProps) {
   const [areaFilter, setAreaFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [sortOption, setSortOption] = useState<SortOption>("created");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filtersPopoverRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [optionError, setOptionError] = useState<string | null>(null);
   const [adding, setAdding] = useState<ManagedKind | null>(null);
@@ -1282,6 +1284,26 @@ export default function Dashboard({ searchQuery = "" }: DashboardProps) {
   useEffect(() => {
     void loadDashboard();
   }, [loadDashboard]);
+
+  useEffect(() => {
+    if (!filtersOpen) return;
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (event.target instanceof Node && !filtersPopoverRef.current?.contains(event.target)) {
+        setFiltersOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setFiltersOpen(false);
+    };
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [filtersOpen]);
 
   useEffect(() => {
     const nextMidnight = new Date(reviewDate);
@@ -1665,6 +1687,7 @@ export default function Dashboard({ searchQuery = "" }: DashboardProps) {
     () => getWeeklyItemCounts(weeklyActivities, currentWeekWindow, reviewDate),
     [weeklyActivities, currentWeekWindow, reviewDate]
   );
+  const activeFilterCount = (areaFilter === "all" ? 0 : 1) + (categoryFilter === "all" ? 0 : 1);
 
   const filteredEntries = useMemo(() => {
     const normalizedSearch = searchQuery.trim().toLocaleLowerCase();
@@ -1785,57 +1808,86 @@ export default function Dashboard({ searchQuery = "" }: DashboardProps) {
   }, [filteredEntries, planSessionsByEntryId, latestSubscriptionLogDates]);
 
   return (
-    <section className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
-      <div className="order-1 rounded-2xl border border-stone-200 bg-white p-3 shadow-sm dark:border-white/10 dark:bg-white/[0.04] lg:hidden">
-        <div className="grid gap-3 sm:grid-cols-3">
-          <label className="block">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-stone-500 dark:text-stone-400">Area</span>
-            <select
-              value={areaFilter}
-              onChange={(event) => setAreaFilter(event.target.value)}
-              className="mt-1 h-9 w-full rounded-lg border border-stone-200 bg-white px-3 text-sm text-stone-800 outline-none transition hover:border-stone-300 dark:border-white/10 dark:bg-stone-950 dark:text-stone-100 dark:hover:border-white/20"
-            >
-              <option value="all">All areas</option>
-              {areas.map((option) => (
-                <option key={option.id} value={option.name}>
-                  {formatOptionLabel(option.name)}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="block">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-stone-500 dark:text-stone-400">Category</span>
-            <select
-              value={categoryFilter}
-              onChange={(event) => setCategoryFilter(event.target.value)}
-              className="mt-1 h-9 w-full rounded-lg border border-stone-200 bg-white px-3 text-sm text-stone-800 outline-none transition hover:border-stone-300 dark:border-white/10 dark:bg-stone-950 dark:text-stone-100 dark:hover:border-white/20"
-            >
-              <option value="all">All categories</option>
-              {categories.map((option) => (
-                <option key={option.id} value={option.name}>
-                  {formatOptionLabel(option.name)}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="block">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-stone-500 dark:text-stone-400">Sort</span>
-            <select
-              value={sortOption}
-              onChange={(event) => setSortOption(event.target.value as SortOption)}
-              className="mt-1 h-9 w-full rounded-lg border border-stone-200 bg-white px-3 text-sm text-stone-800 outline-none transition hover:border-stone-300 dark:border-white/10 dark:bg-stone-950 dark:text-stone-100 dark:hover:border-white/20"
-            >
-              <option value="created">Newest first</option>
-              <option value="overdue">Most overdue</option>
-              <option value="area">Area</option>
-            </select>
-          </label>
+    <section className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-stone-200 bg-white p-3 shadow-sm dark:border-white/10 dark:bg-white/[0.04]">
+        <div className="relative" ref={filtersPopoverRef}>
+          <button
+            type="button"
+            className="inline-flex h-9 items-center gap-2 rounded-lg border border-stone-200 bg-white px-3 text-sm font-medium text-stone-700 outline-none transition hover:border-stone-300 focus-visible:ring-2 focus-visible:ring-stone-400 dark:border-white/10 dark:bg-stone-950 dark:text-stone-200 dark:hover:border-white/20"
+            aria-expanded={filtersOpen}
+            aria-controls="dashboard-filter-panel"
+            onClick={() => setFiltersOpen((open) => !open)}
+          >
+            Filters
+            {activeFilterCount > 0 ? (
+              <span className="grid h-5 min-w-5 place-items-center rounded-full bg-stone-900 px-1 text-[11px] font-semibold text-white dark:bg-stone-100 dark:text-stone-950">
+                {activeFilterCount}
+              </span>
+            ) : null}
+            <ChevronDown className={`h-4 w-4 text-stone-500 transition ${filtersOpen ? "rotate-180" : ""}`} />
+          </button>
+          <div
+            id="dashboard-filter-panel"
+            hidden={!filtersOpen}
+            className="absolute left-0 top-full z-50 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-stone-200 bg-white p-4 shadow-xl dark:border-white/10 dark:bg-stone-900"
+          >
+            <div className="space-y-4">
+              <ManagedOptionDropdown
+                label="Areas"
+                allLabel="All areas"
+                value={areaFilter}
+                options={areas}
+                adding={adding === "area"}
+                onSelect={setAreaFilter}
+                onStartAdding={() => setAdding("area")}
+                onCancelAdding={() => setAdding(null)}
+                onAdd={(name) => handleAddOption("area", name)}
+                onRename={(option, nextName) => handleRenameOption("area", option, nextName)}
+              />
+              <ManagedOptionDropdown
+                label="Categories"
+                allLabel="All categories"
+                value={categoryFilter}
+                options={categories}
+                adding={adding === "category"}
+                onSelect={setCategoryFilter}
+                onStartAdding={() => setAdding("category")}
+                onCancelAdding={() => setAdding(null)}
+                onAdd={(name) => handleAddOption("category", name)}
+                onRename={(option, nextName) => handleRenameOption("category", option, nextName)}
+              />
+              {activeFilterCount > 0 ? (
+                <button
+                  type="button"
+                  className="text-xs font-medium text-stone-500 underline-offset-2 hover:text-stone-900 hover:underline dark:text-stone-400 dark:hover:text-white"
+                  onClick={() => {
+                    setAreaFilter("all");
+                    setCategoryFilter("all");
+                  }}
+                >
+                  Clear filters
+                </button>
+              ) : null}
+              {optionError ? <p className="text-sm text-rose-600">{optionError}</p> : null}
+            </div>
+          </div>
         </div>
+        <label className="flex min-w-0 flex-1 items-center justify-end gap-2 sm:flex-none">
+          <span className="text-xs font-semibold uppercase tracking-[0.16em] text-stone-500 dark:text-stone-400">Sort</span>
+          <select
+            id="dashboard-sort"
+            value={sortOption}
+            onChange={(event) => setSortOption(event.target.value as SortOption)}
+            className="h-9 min-w-0 flex-1 rounded-lg border border-stone-200 bg-white px-3 text-sm text-stone-800 outline-none transition hover:border-stone-300 dark:border-white/10 dark:bg-stone-950 dark:text-stone-100 dark:hover:border-white/20 sm:w-44 sm:flex-none"
+          >
+            <option value="created">Newest first</option>
+            <option value="overdue">Most overdue</option>
+            <option value="area">Area</option>
+          </select>
+        </label>
       </div>
 
-      <div className="order-2 min-w-0 lg:order-1">
+      <div className="min-w-0">
         {retentionWarnings.length > 0 ? (
           <section className="mb-6 rounded-2xl border border-amber-300 bg-amber-50 p-4 shadow-sm dark:border-amber-400/30 dark:bg-amber-950/20">
             <h2 className="text-sm font-semibold text-amber-900 dark:text-amber-200">History deletion approaching</h2>
@@ -1909,31 +1961,6 @@ export default function Dashboard({ searchQuery = "" }: DashboardProps) {
         )}
       </div>
 
-      <aside className="hidden rounded-2xl border border-stone-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-white/[0.04] lg:sticky lg:top-24 lg:order-2 lg:block">
-        <div className="space-y-5">
-          <ManagedOptionDropdown label="Areas" allLabel="All areas" value={areaFilter} options={areas} adding={adding === "area"} onSelect={setAreaFilter} onStartAdding={() => setAdding("area")} onCancelAdding={() => setAdding(null)} onAdd={(name) => handleAddOption("area", name)} onRename={(option, nextName) => handleRenameOption("area", option, nextName)} />
-
-          <ManagedOptionDropdown label="Categories" allLabel="All categories" value={categoryFilter} options={categories} adding={adding === "category"} onSelect={setCategoryFilter} onStartAdding={() => setAdding("category")} onCancelAdding={() => setAdding(null)} onAdd={(name) => handleAddOption("category", name)} onRename={(option, nextName) => handleRenameOption("category", option, nextName)} />
-
-          <div>
-            <label className="text-xs font-semibold uppercase tracking-[0.18em] text-stone-400 dark:text-stone-500" htmlFor="sort-select">
-              Sort
-            </label>
-            <select
-              id="sort-select"
-              value={sortOption}
-              onChange={(event) => setSortOption(event.target.value as SortOption)}
-              className="mt-3 h-9 w-full rounded-lg border border-stone-200 bg-white px-3 text-sm text-stone-700 outline-none transition hover:border-stone-300 dark:border-white/10 dark:bg-stone-950 dark:text-stone-200 dark:hover:border-white/20"
-            >
-              <option value="created">Newest first</option>
-              <option value="overdue">Most overdue</option>
-              <option value="area">Area</option>
-            </select>
-          </div>
-
-          {optionError ? <p className="text-sm text-rose-600">{optionError}</p> : null}
-        </div>
-      </aside>
     </section>
   );
 }
