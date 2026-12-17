@@ -11,9 +11,8 @@ export interface WeeklyActivity {
   status: WeeklyActivityStatus;
 }
 
-export type WeeklyItemStatus = "completed" | "missed";
-
 export interface WeeklyItemCounts {
+  completed: number;
   missed: number;
   scheduled: number;
 }
@@ -37,38 +36,6 @@ export function isDateWithinCurrentWeek(value: string, window: CurrentWeekWindow
   return !Number.isNaN(date.getTime()) && date >= window.start && date <= window.end;
 }
 
-export function getWeeklyItemStatuses(
-  activities: WeeklyActivity[],
-  window: CurrentWeekWindow,
-  now: Date
-): Map<string, WeeklyItemStatus> {
-  const today = new Date(now);
-  today.setHours(0, 0, 0, 0);
-  const latestActivityByEntryId = new Map<string, { date: Date; status: WeeklyItemStatus }>();
-
-  activities.forEach((activity) => {
-    const date = new Date(activity.date);
-    if (Number.isNaN(date.getTime()) || date < window.start || date > window.end) return;
-
-    const status: WeeklyItemStatus | null =
-      activity.status === "done"
-        ? "completed"
-        : activity.status === "missed" || (activity.status === "due" && date < today)
-          ? "missed"
-          : null;
-    if (!status) return;
-
-    const latest = latestActivityByEntryId.get(activity.entryId);
-    if (!latest || date > latest.date) {
-      latestActivityByEntryId.set(activity.entryId, { date, status });
-    }
-  });
-
-  return new Map(
-    [...latestActivityByEntryId].map(([entryId, activity]) => [entryId, activity.status])
-  );
-}
-
 export function getWeeklyItemCounts(
   activities: WeeklyActivity[],
   window: CurrentWeekWindow,
@@ -82,9 +49,12 @@ export function getWeeklyItemCounts(
     const date = new Date(activity.date);
     if (Number.isNaN(date.getTime()) || date < window.start || date > window.end) return;
 
-    const counts = countsByEntryId.get(activity.entryId) ?? { missed: 0, scheduled: 0 };
+    const counts = countsByEntryId.get(activity.entryId) ?? { completed: 0, missed: 0, scheduled: 0 };
     counts.scheduled += 1;
-    if (activity.status === "missed" || (activity.status === "due" && date < today)) counts.missed += 1;
+    if (activity.status === "done") counts.completed += 1;
+    if (activity.status === "missed" || (activity.status === "due" && date < today)) {
+      counts.missed += 1;
+    }
     countsByEntryId.set(activity.entryId, counts);
   });
 

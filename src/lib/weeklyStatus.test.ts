@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
   getCurrentWeekWindow,
   getWeeklyItemCounts,
-  getWeeklyItemStatuses,
   isDateWithinCurrentWeek,
 } from "./weeklyStatus";
 
@@ -39,44 +38,6 @@ describe("isDateWithinCurrentWeek", () => {
   });
 });
 
-describe("getWeeklyItemStatuses", () => {
-  it("marks completed and missed items while leaving upcoming items unmarked", () => {
-    const now = new Date(2026, 9, 28, 12);
-    const window = getCurrentWeekWindow(now);
-    const statuses = getWeeklyItemStatuses([
-      { entryId: "done", date: new Date(2026, 9, 27, 9).toISOString(), status: "done" },
-      { entryId: "missed", date: new Date(2026, 9, 27, 9).toISOString(), status: "due" },
-      { entryId: "upcoming", date: new Date(2026, 9, 29, 9).toISOString(), status: "due" },
-    ], window, now);
-
-    expect(statuses).toEqual(new Map([
-      ["done", "completed"],
-      ["missed", "missed"],
-    ]));
-  });
-
-  it("does not mark an overdue item from a previous week as missed", () => {
-    const now = new Date(2026, 9, 28, 12);
-    const window = getCurrentWeekWindow(now);
-    const statuses = getWeeklyItemStatuses([
-      { entryId: "old-overdue", date: new Date(2026, 9, 25, 9).toISOString(), status: "due" },
-    ], window, now);
-
-    expect(statuses.has("old-overdue")).toBe(false);
-  });
-
-  it("uses the latest status event for an item in the week", () => {
-    const now = new Date(2026, 9, 28, 12);
-    const window = getCurrentWeekWindow(now);
-    const statuses = getWeeklyItemStatuses([
-      { entryId: "task", date: new Date(2026, 9, 26, 9).toISOString(), status: "done" },
-      { entryId: "task", date: new Date(2026, 9, 27, 9).toISOString(), status: "missed" },
-    ], window, now);
-
-    expect(statuses.get("task")).toBe("missed");
-  });
-});
-
 describe("getWeeklyItemCounts", () => {
   it("counts missed occurrences against all scheduled occurrences per item", () => {
     const now = new Date(2026, 9, 28, 12);
@@ -93,8 +54,8 @@ describe("getWeeklyItemCounts", () => {
     ], window, now);
 
     expect(counts).toEqual(new Map([
-      ["reading", { missed: 3, scheduled: 5 }],
-      ["practice", { missed: 0, scheduled: 2 }],
+      ["reading", { completed: 1, missed: 3, scheduled: 5 }],
+      ["practice", { completed: 0, missed: 0, scheduled: 2 }],
     ]));
   });
 });
