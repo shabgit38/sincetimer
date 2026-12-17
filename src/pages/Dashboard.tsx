@@ -5,6 +5,7 @@ import { Link, useNavigate } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/currency";
+import { sortDashboardEntries, type DashboardSortOption } from "@/lib/dashboardSort";
 import {
   getCurrentWeekWindow,
   getWeeklyItemCounts,
@@ -15,7 +16,6 @@ import {
 import { computeTimeSummary, formatYearMonthDayDuration } from "@/lib/timeUtils";
 import { isEntryPaused } from "@/lib/entryPause";
 import { getReadingBooks } from "@/lib/readingBooks";
-import { compareReadingEntries } from "@/lib/readingSort";
 import {
   getAllEntries,
   getAreas,
@@ -35,7 +35,7 @@ import { getHistoryRetentionWarnings } from "@/lib/historyRetention";
 import type { Entry, EntryOption, HistoryItem } from "@/types/entry";
 import type { PlanEffortLevel, PlanSession, PlanSessionStatus } from "@/types/plan";
 
-type SortOption = "created" | "overdue" | "area";
+type SortOption = DashboardSortOption;
 type ManagedKind = "area" | "category";
 type ReadingStatus = "to_read" | "reading" | "done";
 type HistoryRetentionChoice = "app_default" | "forever";
@@ -453,14 +453,6 @@ function getReadingStatusChipClass(status: string) {
   return "border border-stone-300 bg-stone-100 text-stone-800 dark:border-white/20 dark:bg-white/[0.12] dark:text-stone-100";
 }
 
-function compareEntryAreaCategoryTitle(a: Entry, b: Entry) {
-  return (
-    a.area.localeCompare(b.area) ||
-    a.category.localeCompare(b.category) ||
-    a.title.localeCompare(b.title)
-  );
-}
-
 function getDashboardEntryDueDate(entry: Entry, planSessionsByEntryId: Map<string, PlanSession[]>) {
   if (isPlanEntry(entry)) {
     return getNextScheduledPlanSession(planSessionsByEntryId.get(entry.id) ?? [])?.session_date ?? null;
@@ -469,40 +461,15 @@ function getDashboardEntryDueDate(entry: Entry, planSessionsByEntryId: Map<strin
 }
 
 function sortDashboardGroup(
-  title: string,
   entries: Entry[],
   planSessionsByEntryId: Map<string, PlanSession[]>,
-  latestLogDatesByEntryId: Record<string, string> = {}
+  sortOption: SortOption
 ) {
-  if (title === "Reading list") {
-    return [...entries].sort(compareReadingEntries);
-  }
-
-  if (title === "Unscheduled") {
-    return [...entries].sort((a, b) => {
-      const aLastLoggedAt = Date.parse(latestLogDatesByEntryId[a.id] ?? "");
-      const bLastLoggedAt = Date.parse(latestLogDatesByEntryId[b.id] ?? "");
-      const aSortDate = Number.isFinite(aLastLoggedAt) ? aLastLoggedAt : Number.NEGATIVE_INFINITY;
-      const bSortDate = Number.isFinite(bLastLoggedAt) ? bLastLoggedAt : Number.NEGATIVE_INFINITY;
-
-      if (aSortDate !== bSortDate) {
-        return bSortDate - aSortDate;
-      }
-      return compareEntryAreaCategoryTitle(a, b);
-    });
-  }
-
-  return [...entries].sort((a, b) => {
-    const aDueDate = getDashboardEntryDueDate(a, planSessionsByEntryId);
-    const bDueDate = getDashboardEntryDueDate(b, planSessionsByEntryId);
-    const aDue = aDueDate ? computeTimeSummary(a.entry_date, aDueDate).nextDueIn ?? Number.POSITIVE_INFINITY : Number.POSITIVE_INFINITY;
-    const bDue = bDueDate ? computeTimeSummary(b.entry_date, bDueDate).nextDueIn ?? Number.POSITIVE_INFINITY : Number.POSITIVE_INFINITY;
-
-    if (aDue !== bDue) {
-      return aDue - bDue;
-    }
-    return compareEntryAreaCategoryTitle(a, b);
-  });
+  return sortDashboardEntries(
+    entries,
+    sortOption,
+    (entry) => getDashboardEntryDueDate(entry, planSessionsByEntryId)
+  );
 }
 
 function getNextScheduledPlanSession(sessions: PlanSession[]) {
@@ -1074,7 +1041,7 @@ function ReadingDashboardListItem({
 }
 
 function ReadingDashboardRows({ entries, onOpen, onToggleFavorite, onStatusChange, onSaveNotes, onSetHistoryRetention, favoriteSavingIds, statusSavingIds, notesSavingIds, historyRetentionSavingIds }: { entries: Entry[]; onOpen: (entry: Entry) => void; onToggleFavorite: (entry: Entry) => void; onStatusChange: (entry: Entry, status: ReadingStatus) => void; onSaveNotes: (entry: Entry, notes: string) => Promise<void>; onSetHistoryRetention: (entry: Entry, choice: HistoryRetentionChoice) => void; favoriteSavingIds: Set<string>; statusSavingIds: Set<string>; notesSavingIds: Set<string>; historyRetentionSavingIds: Set<string> }) {
-  const visibleEntries = [...entries].sort(compareReadingEntries).slice(0, 3);
+  const visibleEntries = entries.slice(0, 3);
 
   return (
     <div className="p-4">
@@ -1774,38 +1741,77 @@ export default function Dashboard({ searchQuery = "" }: DashboardProps) {
         title: "Needs attention",
         description: "Items due today first, followed by favorites and overdue.",
         entries: [
-          ...sortDashboardGroup("Today", today, planSessionsByEntryId),
-          ...sortDashboardGroup("Favorites", favorites, planSessionsByEntryId),
-          ...sortDashboardGroup("Overdue", overdue, planSessionsByEntryId),
+          ...sortDashboardGroup(today, planSessionsByEntryId, sortOption),
+          ...sortDashboardGroup(favorites, planSessionsByEntryId, sortOption),
+          ...sortDashboardGroup(overdue, planSessionsByEntryId, sortOption),
         ],
       },
       {
         title: "Reading list",
         description: "Links and topics waiting for focused reading.",
-        entries: sortDashboardGroup("Reading list", readingList, planSessionsByEntryId),
+        entries: sortDashboardGroup(readingList, planSessionsByEntryId, sortOption),
       },
       {
         title: "Due soon",
         description: "Coming up in the next 7 days.",
-        entries: sortDashboardGroup("Due soon", dueSoon, planSessionsByEntryId),
+        entries: sortDashboardGroup(dueSoon, planSessionsByEntryId, sortOption),
       },
       {
         title: "Paused",
         description: "Recurring routines and subscriptions paused until you resume them.",
-        entries: sortDashboardGroup("Paused", paused, planSessionsByEntryId),
+        entries: sortDashboardGroup(paused, planSessionsByEntryId, sortOption),
       },
       {
         title: "Upcoming",
         description: "Scheduled for later.",
-        entries: sortDashboardGroup("Upcoming", upcoming, planSessionsByEntryId),
+        entries: sortDashboardGroup(upcoming, planSessionsByEntryId, sortOption),
       },
       {
         title: "Unscheduled",
         description: "Tracked memories without a next due date.",
-        entries: sortDashboardGroup("Unscheduled", unscheduled, planSessionsByEntryId, latestSubscriptionLogDates),
+        entries: sortDashboardGroup(unscheduled, planSessionsByEntryId, sortOption),
       },
     ];
-  }, [filteredEntries, planSessionsByEntryId, latestSubscriptionLogDates]);
+  }, [filteredEntries, planSessionsByEntryId, sortOption]);
+
+  const renderEntrySection = (group: EntryGroup) => (
+    <EntrySection
+      key={group.title}
+      group={group}
+      collapsed={collapsedSections.has(group.title)}
+      planSessionsByEntryId={planSessionsByEntryId}
+      latestSubscriptionLogDates={latestSubscriptionLogDates}
+      weeklyItemCountsByEntryId={weeklyItemCountsByEntryId}
+      onToggle={() => toggleSection(group.title)}
+      onOpen={(entry) =>
+        navigate(isPlanEntry(entry) ? `/goals?focus=${encodeURIComponent(entry.id)}` : isReadingEntry(entry) ? `/reading?focus=${entry.id}` : `/entry/${entry.id}`)
+      }
+      onToggleFavorite={handleToggleFavorite}
+      onMarkDone={handleMarkEntryDone}
+      doneDates={doneDates}
+      donePrices={donePrices}
+      onDoneDateChange={handleDoneDateChange}
+      onDonePriceChange={handleDonePriceChange}
+      onSetPlanSessionStatus={handleSetPlanSessionStatus}
+      onSetReadingStatus={handleSetReadingStatus}
+      onSaveReadingNotes={handleSaveReadingNotes}
+      onSetHistoryRetention={handleSetHistoryRetention}
+      favoriteSavingIds={favoriteSavingIds}
+      entryDoneSavingIds={entryDoneSavingIds}
+      planSessionSavingIds={planSessionSavingIds}
+      readingStatusSavingIds={readingStatusSavingIds}
+      readingNotesSavingIds={readingNotesSavingIds}
+      historyRetentionSavingIds={historyRetentionSavingIds}
+      expandedDoneIds={expandedDoneIds}
+      onToggleDoneAction={toggleDoneAction}
+    />
+  );
+  const topRowGroups = entryGroups.slice(0, 2).filter((group) => group.entries.length > 0);
+  const remainingGroups = entryGroups.slice(2);
+  const topRowLayout =
+    topRowGroups.length === 2
+      ? "grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]"
+      : "grid grid-cols-1 gap-6";
 
   return (
     <section className="space-y-4">
@@ -1925,38 +1931,8 @@ export default function Dashboard({ searchQuery = "" }: DashboardProps) {
           </div>
         ) : (
           <div className="space-y-10">
-            {entryGroups.map((group) => (
-              <EntrySection
-                key={group.title}
-                group={group}
-                collapsed={collapsedSections.has(group.title)}
-                planSessionsByEntryId={planSessionsByEntryId}
-                latestSubscriptionLogDates={latestSubscriptionLogDates}
-                weeklyItemCountsByEntryId={weeklyItemCountsByEntryId}
-                onToggle={() => toggleSection(group.title)}
-                onOpen={(entry) =>
-                  navigate(isPlanEntry(entry) ? `/goals?focus=${encodeURIComponent(entry.id)}` : isReadingEntry(entry) ? `/reading?focus=${entry.id}` : `/entry/${entry.id}`)
-                }
-                onToggleFavorite={handleToggleFavorite}
-                onMarkDone={handleMarkEntryDone}
-                doneDates={doneDates}
-                donePrices={donePrices}
-                onDoneDateChange={handleDoneDateChange}
-                onDonePriceChange={handleDonePriceChange}
-                onSetPlanSessionStatus={handleSetPlanSessionStatus}
-                onSetReadingStatus={handleSetReadingStatus}
-                onSaveReadingNotes={handleSaveReadingNotes}
-                onSetHistoryRetention={handleSetHistoryRetention}
-                favoriteSavingIds={favoriteSavingIds}
-                entryDoneSavingIds={entryDoneSavingIds}
-                planSessionSavingIds={planSessionSavingIds}
-                readingStatusSavingIds={readingStatusSavingIds}
-                readingNotesSavingIds={readingNotesSavingIds}
-                historyRetentionSavingIds={historyRetentionSavingIds}
-                expandedDoneIds={expandedDoneIds}
-                onToggleDoneAction={toggleDoneAction}
-              />
-            ))}
+            <div className={topRowLayout}>{topRowGroups.map(renderEntrySection)}</div>
+            {remainingGroups.map(renderEntrySection)}
           </div>
         )}
       </div>
