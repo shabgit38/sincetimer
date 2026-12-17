@@ -704,29 +704,6 @@ function CompactDashboardListItem({
               {due.label}
             </span>
           ) : null}
-          {isPlan && goalMetrics ? (
-            <span className="rounded-xl border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
-              {goalMetrics.completionRate}% · {goalMetrics.completed}/{goalMetrics.total}
-            </span>
-          ) : completedCount > 0 && !isPurchase && accent === "neutral" && latestCompletedDate ? (
-            <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-200">
-              Completed · {formatCompletedDate(latestCompletedDate)}
-            </span>
-          ) : null}
-          {weeklyItemCounts && weeklyItemCounts.scheduled > 0 ? (
-            <span className={`rounded-full px-2 py-0.5 font-medium ${
-              weeklyItemCounts.missed > 0
-                ? "bg-rose-50 text-rose-700 dark:bg-rose-400/10 dark:text-rose-200"
-                : "bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-200"
-            }`}>
-              {weeklyItemCounts.completed}/{weeklyItemCounts.scheduled} this week
-            </span>
-          ) : null}
-          {isPurchase && entry.price !== null ? (
-            <span className="rounded-full bg-stone-100 px-2 py-0.5 font-medium text-stone-600 dark:bg-white/[0.06] dark:text-stone-300">
-              {formatMoney(entry.price, entry.metadata.currency)}
-            </span>
-          ) : null}
           {isPlan && planSession && canActOnPlanSession ? (
             <div className="flex flex-wrap items-center justify-end gap-1">
               <select
@@ -753,7 +730,37 @@ function CompactDashboardListItem({
                 <Info className="h-3.5 w-3.5" />
               </span>
             </div>
-          ) : due.tone === "overdue" || due.tone === "today" ? (
+          ) : null}
+          {!isPlan && completedCount > 0 && !isPurchase && accent === "neutral" && latestCompletedDate ? (
+            <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-200">
+              Completed · {formatCompletedDate(latestCompletedDate)}
+            </span>
+          ) : null}
+          {weeklyItemCounts && weeklyItemCounts.scheduled > 0 ? (
+            <span className={`rounded-full px-2 py-0.5 font-medium ${
+              weeklyItemCounts.missed > 0
+                ? "bg-rose-50 text-rose-700 dark:bg-rose-400/10 dark:text-rose-200"
+                : "bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-200"
+            }`}>
+              {weeklyItemCounts.completed}/{weeklyItemCounts.scheduled} this week
+            </span>
+          ) : null}
+          {isPlan && goalMetrics ? (
+            <>
+              <span className="rounded-xl border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
+                {goalMetrics.completionRate}%
+              </span>
+              <span className="rounded-xl border border-emerald-300 bg-emerald-50 px-2.5 py-1.5 text-xs font-medium text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
+                {goalMetrics.completed}/{goalMetrics.total}
+              </span>
+            </>
+          ) : null}
+          {isPurchase && entry.price !== null ? (
+            <span className="rounded-full bg-stone-100 px-2 py-0.5 font-medium text-stone-600 dark:bg-white/[0.06] dark:text-stone-300">
+              {formatMoney(entry.price, entry.metadata.currency)}
+            </span>
+          ) : null}
+          {!isPlan && (due.tone === "overdue" || due.tone === "today") ? (
             <Button
               size="sm"
               variant="outline"
