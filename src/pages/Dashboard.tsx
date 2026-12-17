@@ -5,7 +5,13 @@ import { Link, useNavigate } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/currency";
-import { getWeeklyReviewWindow, isDateWithinWeeklyReviewWindow } from "@/lib/weeklyReview";
+import {
+  getCurrentWeekWindow,
+  getWeeklyItemStatuses,
+  isDateWithinCurrentWeek,
+  type WeeklyActivity,
+  type WeeklyItemStatus,
+} from "@/lib/weeklyStatus";
 import { computeTimeSummary, formatYearMonthDayDuration } from "@/lib/timeUtils";
 import { isEntryPaused } from "@/lib/entryPause";
 import { getReadingBooks } from "@/lib/readingBooks";
@@ -33,16 +39,6 @@ type SortOption = "created" | "overdue" | "area";
 type ManagedKind = "area" | "category";
 type ReadingStatus = "to_read" | "reading" | "done";
 type HistoryRetentionChoice = "app_default" | "forever";
-type WeeklyReviewActivity = {
-  id: string;
-  title: string;
-  areaCategory: string;
-  target: string;
-  date: string;
-  status: "done" | "missed" | "due";
-  notes: string;
-};
-
 type DashboardProps = {
   searchQuery?: string;
 };
@@ -596,6 +592,7 @@ function CompactDashboardListItem({
   entry,
   planSessions = [],
   latestSubscriptionLogDate,
+  weeklyStatus,
   onOpen,
   onToggleFavorite,
   onMarkDone,
@@ -616,6 +613,7 @@ function CompactDashboardListItem({
   entry: Entry;
   planSessions?: PlanSession[];
   latestSubscriptionLogDate?: string;
+  weeklyStatus?: WeeklyItemStatus;
   onOpen: () => void;
   onToggleFavorite: () => void;
   onMarkDone: () => void;
@@ -715,6 +713,15 @@ function CompactDashboardListItem({
               Completed · {formatCompletedDate(latestCompletedDate)}
             </span>
           ) : null}
+          {weeklyStatus ? (
+            <span className={`rounded-full px-2 py-0.5 font-medium ${
+              weeklyStatus === "missed"
+                ? "bg-rose-50 text-rose-700 dark:bg-rose-400/10 dark:text-rose-200"
+                : "bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-200"
+            }`}>
+              {weeklyStatus === "missed" ? "Missed this week" : "Completed this week"}
+            </span>
+          ) : null}
           {isPurchase && entry.price !== null ? (
             <span className="rounded-full bg-stone-100 px-2 py-0.5 font-medium text-stone-600 dark:bg-white/[0.06] dark:text-stone-300">
               {formatMoney(entry.price, entry.metadata.currency)}
@@ -808,6 +815,7 @@ function CompactDashboardList({
   entries,
   planSessionsByEntryId,
   latestSubscriptionLogDates,
+  weeklyStatusByEntryId,
   onOpen,
   onToggleFavorite,
   onMarkDone,
@@ -828,6 +836,7 @@ function CompactDashboardList({
   entries: Entry[];
   planSessionsByEntryId: Map<string, PlanSession[]>;
   latestSubscriptionLogDates: Record<string, string>;
+  weeklyStatusByEntryId: Map<string, WeeklyItemStatus>;
   onOpen: (entry: Entry) => void;
   onToggleFavorite: (entry: Entry) => void;
   onMarkDone: (entry: Entry) => void;
@@ -864,6 +873,7 @@ function CompactDashboardList({
             entry={entry}
             planSessions={planSessionsByEntryId.get(entry.id) ?? []}
             latestSubscriptionLogDate={latestSubscriptionLogDates[entry.id]}
+            weeklyStatus={weeklyStatusByEntryId.get(entry.id)}
             onOpen={() => onOpen(entry)}
             onToggleFavorite={() => onToggleFavorite(entry)}
             onMarkDone={() => onMarkDone(entry)}
@@ -1084,6 +1094,7 @@ type EntrySectionProps = {
   collapsed: boolean;
   planSessionsByEntryId: Map<string, PlanSession[]>;
   latestSubscriptionLogDates: Record<string, string>;
+  weeklyStatusByEntryId: Map<string, WeeklyItemStatus>;
   onToggle: () => void;
   onOpen: (entry: Entry) => void;
   onToggleFavorite: (entry: Entry) => void;
@@ -1111,6 +1122,7 @@ function EntrySection({
   collapsed,
   planSessionsByEntryId,
   latestSubscriptionLogDates,
+  weeklyStatusByEntryId,
   onToggle,
   onOpen,
   onToggleFavorite,
@@ -1171,6 +1183,7 @@ function EntrySection({
           entries={group.entries}
           planSessionsByEntryId={planSessionsByEntryId}
           latestSubscriptionLogDates={latestSubscriptionLogDates}
+          weeklyStatusByEntryId={weeklyStatusByEntryId}
           onOpen={onOpen}
           onToggleFavorite={onToggleFavorite}
           onMarkDone={onMarkDone}
@@ -1222,7 +1235,7 @@ export default function Dashboard({ searchQuery = "" }: DashboardProps) {
     () => new Set(["Upcoming", "Unscheduled"])
   );
   const [reviewDate, setReviewDate] = useState(() => new Date());
-  const weeklyReviewWindow = useMemo(() => getWeeklyReviewWindow(reviewDate), [reviewDate]);
+  const currentWeekWindow = useMemo(() => getCurrentWeekWindow(reviewDate), [reviewDate]);
 
   const loadDashboard = useCallback(async () => {
     setLoading(true);
@@ -1544,12 +1557,10 @@ export default function Dashboard({ searchQuery = "" }: DashboardProps) {
     return grouped;
   }, [planSessions]);
 
-  const weeklyReviewActivities = useMemo<WeeklyReviewActivity[]>(() => {
-    if (!weeklyReviewWindow) return [];
-
+  const weeklyActivities = useMemo<WeeklyActivity[]>(() => {
     const entriesById = new Map(entries.map((entry) => [entry.id, entry]));
     const historyCountByEntryId = new Map<string, number>();
-    const activities: WeeklyReviewActivity[] = [];
+    const activities: WeeklyActivity[] = [];
     const addedEntryDates = new Set<string>();
     const localDateKey = (value: string) => {
       const date = new Date(value);
@@ -1560,20 +1571,14 @@ export default function Dashboard({ searchQuery = "" }: DashboardProps) {
     historyRecords.forEach((record) => {
       historyCountByEntryId.set(record.entry_id, (historyCountByEntryId.get(record.entry_id) ?? 0) + 1);
       const entry = entriesById.get(record.entry_id);
-      if (!entry || !isDateWithinWeeklyReviewWindow(record.logged_date, weeklyReviewWindow)) return;
+      if (!entry || !isDateWithinCurrentWeek(record.logged_date, currentWeekWindow)) return;
 
       const dateKey = localDateKey(record.logged_date);
       addedEntryDates.add(`${record.entry_id}:${dateKey}`);
       activities.push({
-        id: `log-${record.id}`,
-        title: entry.title,
-        areaCategory: `${formatOptionLabel(entry.area)} / ${formatOptionLabel(entry.category)}`,
-        target: isPlanEntry(entry)
-          ? `/goals?focus=${encodeURIComponent(entry.id)}`
-          : `/entry/${entry.id}`,
+        entryId: entry.id,
         date: record.logged_date,
         status: "done",
-        notes: record.notes,
       });
     });
 
@@ -1585,7 +1590,7 @@ export default function Dashboard({ searchQuery = "" }: DashboardProps) {
       if (
         typeof completedCount !== "number" ||
         completedCount <= historyCount ||
-        !isDateWithinWeeklyReviewWindow(entry.entry_date, weeklyReviewWindow) ||
+        !isDateWithinCurrentWeek(entry.entry_date, currentWeekWindow) ||
         addedEntryDates.has(`${entry.id}:${entryDateKey}`)
       ) {
         return;
@@ -1593,73 +1598,60 @@ export default function Dashboard({ searchQuery = "" }: DashboardProps) {
 
       addedEntryDates.add(`${entry.id}:${entryDateKey}`);
       activities.push({
-        id: `entry-${entry.id}`,
-        title: entry.title,
-        areaCategory: `${formatOptionLabel(entry.area)} / ${formatOptionLabel(entry.category)}`,
-        target: `/entry/${entry.id}`,
+        entryId: entry.id,
         date: entry.entry_date,
         status: "done",
-        notes: "",
       });
     });
 
     planSessions.forEach((session) => {
       if (session.status === "scheduled") {
-        if (!isDateWithinWeeklyReviewWindow(session.session_date, weeklyReviewWindow)) return;
+        if (!isDateWithinCurrentWeek(session.session_date, currentWeekWindow)) return;
         const entry = entriesById.get(session.entry_id);
         if (!entry) return;
 
         activities.push({
-          id: `due-session-${session.id}`,
-          title: session.title,
-          areaCategory: `${formatOptionLabel(entry.area)} / ${formatOptionLabel(entry.category)}`,
-          target: `/goals?focus=${encodeURIComponent(entry.id)}`,
+          entryId: session.entry_id,
           date: session.session_date,
           status: "due",
-          notes: "",
         });
         return;
       }
 
+      if (session.status !== "completed" && session.status !== "missed") return;
+
       const date = session.status === "completed" ? session.completed_at ?? session.session_date : session.session_date;
-      if (!isDateWithinWeeklyReviewWindow(date, weeklyReviewWindow)) return;
+      if (!isDateWithinCurrentWeek(date, currentWeekWindow)) return;
       const entry = entriesById.get(session.entry_id);
       if (!entry) return;
 
       activities.push({
-        id: `session-${session.id}`,
-        title: session.title,
-        areaCategory: `${formatOptionLabel(entry.area)} / ${formatOptionLabel(entry.category)}`,
-        target: `/goals?focus=${encodeURIComponent(entry.id)}`,
+        entryId: session.entry_id,
         date,
         status: session.status === "completed" ? "done" : "missed",
-        notes: session.notes ?? "",
       });
     });
 
     entries.forEach((entry) => {
       if (isPlanEntry(entry) || isEntryPaused(entry.metadata) || !entry.next_due_date) return;
-      if (!isDateWithinWeeklyReviewWindow(entry.next_due_date, weeklyReviewWindow)) return;
+      if (!isDateWithinCurrentWeek(entry.next_due_date, currentWeekWindow)) return;
       const dueDateKey = localDateKey(entry.next_due_date);
       if (addedEntryDates.has(`${entry.id}:${dueDateKey}`)) return;
 
       activities.push({
-        id: `due-entry-${entry.id}`,
-        title: entry.title,
-        areaCategory: `${formatOptionLabel(entry.area)} / ${formatOptionLabel(entry.category)}`,
-        target: `/entry/${entry.id}`,
+        entryId: entry.id,
         date: entry.next_due_date,
         status: "due",
-        notes: "",
       });
     });
 
     return activities.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-  }, [entries, historyRecords, planSessions, weeklyReviewWindow]);
+  }, [entries, historyRecords, planSessions, currentWeekWindow]);
 
-  const weeklyReviewDateLabel = weeklyReviewWindow
-    ? `${new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }).format(weeklyReviewWindow.start)}–${new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }).format(weeklyReviewWindow.end)}`
-    : "";
+  const weeklyStatusByEntryId = useMemo(
+    () => getWeeklyItemStatuses(weeklyActivities, currentWeekWindow, reviewDate),
+    [weeklyActivities, currentWeekWindow, reviewDate]
+  );
 
   const filteredEntries = useMemo(() => {
     const normalizedSearch = searchQuery.trim().toLocaleLowerCase();
@@ -1842,56 +1834,6 @@ export default function Dashboard({ searchQuery = "" }: DashboardProps) {
             </p>
           </section>
         ) : null}
-        {weeklyReviewWindow ? (
-          <section className="mb-6 rounded-2xl border border-stone-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-white/[0.04]">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="text-sm font-semibold text-stone-950 dark:text-stone-50">Weekly review</h2>
-              <span className="text-xs text-stone-500 dark:text-stone-400">
-                {reviewDate.getDay() === 0 ? "Monday–Sunday" : "Monday–Saturday"} · {weeklyReviewDateLabel}
-              </span>
-            </div>
-            {loading ? (
-              <p className="mt-3 text-sm text-stone-500 dark:text-stone-400">Loading this week’s activity...</p>
-            ) : weeklyReviewActivities.length > 0 ? (
-              <ul className="mt-3 divide-y divide-stone-100 dark:divide-white/10">
-                {weeklyReviewActivities.map((activity) => {
-                  return (
-                    <li key={activity.id} className="py-2 first:pt-0 last:pb-0">
-                      <Link
-                        to={activity.target}
-                        className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm hover:text-stone-500 dark:hover:text-stone-300"
-                      >
-                        <span className="min-w-0 flex-1 truncate font-medium text-stone-800 dark:text-stone-100">
-                          <span className={
-                            activity.status === "missed"
-                              ? "text-rose-600 dark:text-rose-300"
-                              : activity.status === "due"
-                                ? "text-amber-700 dark:text-amber-300"
-                                : "text-emerald-700 dark:text-emerald-300"
-                          }>
-                          {activity.status === "missed" ? "Missed · " : activity.status === "due" ? "Due · " : "Done · "}
-                          </span>
-                          {activity.title}
-                        </span>
-                        <span className="shrink-0 text-xs text-stone-500 dark:text-stone-400">
-                          {activity.areaCategory} · {new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric" }).format(new Date(activity.date))}
-                        </span>
-                      </Link>
-                      {activity.notes.trim() ? (
-                        <p className="mt-1 truncate text-xs text-stone-500 dark:text-stone-400">{activity.notes}</p>
-                      ) : null}
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : (
-              <p className="mt-3 text-sm text-stone-500 dark:text-stone-400">No activity or items due this week.</p>
-            )}
-            <p className="mt-3 text-xs text-stone-400 dark:text-stone-500">
-              Includes items due this week, logged completions, and goal sessions. Checklist changes and missed non-goal tasks aren’t dated yet.
-            </p>
-          </section>
-        ) : null}
         {error ? (
           <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700 dark:border-rose-500/30 dark:bg-rose-950/30 dark:text-rose-200">
             {error}
@@ -1925,6 +1867,7 @@ export default function Dashboard({ searchQuery = "" }: DashboardProps) {
                 collapsed={collapsedSections.has(group.title)}
                 planSessionsByEntryId={planSessionsByEntryId}
                 latestSubscriptionLogDates={latestSubscriptionLogDates}
+                weeklyStatusByEntryId={weeklyStatusByEntryId}
                 onToggle={() => toggleSection(group.title)}
                 onOpen={(entry) =>
                   navigate(isPlanEntry(entry) ? `/goals?focus=${encodeURIComponent(entry.id)}` : isReadingEntry(entry) ? `/reading?focus=${entry.id}` : `/entry/${entry.id}`)
