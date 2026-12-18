@@ -19,6 +19,7 @@ import {
 } from "@/lib/weeklyStatus";
 import { computeTimeSummary, formatYearMonthDayDuration } from "@/lib/timeUtils";
 import { isEntryPaused } from "@/lib/entryPause";
+import { getTaskStatus, isTaskEntry, type TaskStatus } from "@/lib/taskStatus";
 import { getReadingBooks } from "@/lib/readingBooks";
 import {
   getAllEntries,
@@ -31,6 +32,7 @@ import {
   logEntryAgain,
   renameArea,
   renameCategory,
+  updateTaskStatus,
   updateEntry,
 } from "@/lib/db";
 import { getAllPlanSessions, getPlanMetrics, updatePlanSessionStatus } from "@/lib/plans";
@@ -579,10 +581,13 @@ function CompactDashboardListItem({
   onDoneDateChange,
   onDonePriceChange,
   onSetPlanSessionStatus,
+  onSetTaskStatus,
   onSetHistoryRetention,
   favoriteSaving,
   entryDoneSaving,
   planSessionSaving,
+  taskStatusSaving,
+  taskStatus,
   historyRetentionSaving,
   actionExpanded,
   onToggleAction,
@@ -600,10 +605,13 @@ function CompactDashboardListItem({
   onDoneDateChange: (date: string) => void;
   onDonePriceChange: (price: string) => void;
   onSetPlanSessionStatus: (session: PlanSession, status: PlanSessionStatus, effortLevel?: PlanEffortLevel) => void;
+  onSetTaskStatus: (entry: Entry, status: TaskStatus) => void;
   onSetHistoryRetention: (entry: Entry, choice: HistoryRetentionChoice) => void;
   favoriteSaving: boolean;
   entryDoneSaving: boolean;
   planSessionSaving: boolean;
+  taskStatusSaving: boolean;
+  taskStatus: TaskStatus;
   historyRetentionSaving: boolean;
   actionExpanded: boolean;
   onToggleAction: () => void;
@@ -612,6 +620,13 @@ function CompactDashboardListItem({
   const isPurchase = entry.category.toLocaleLowerCase() === "purchase";
   const isSubscription = isSubscriptionEntry(entry);
   const isPlan = isPlanEntry(entry);
+  const isTask = isTaskEntry(entry);
+  const isCompletedTask = isTask && taskStatus === "completed";
+  const taskCompletedAt =
+    isCompletedTask && typeof entry.metadata.task_completed_at === "string" &&
+    Number.isFinite(Date.parse(entry.metadata.task_completed_at))
+      ? formatCompletedDate(entry.metadata.task_completed_at)
+      : null;
   const isFavorite = getBooleanMetadata(entry, "favorite");
   const planSession = isPlan ? getNextScheduledPlanSession(planSessions) : null;
   const planLastDoneDate = isPlan ? getLatestCompletedPlanSessionDate(planSessions) : null;
@@ -681,7 +696,7 @@ function CompactDashboardListItem({
         </button>
 
         <div className="flex flex-wrap items-center gap-1.5 text-[11px] sm:shrink-0 sm:justify-end">
-          {entry.next_due_date || isPlan || isEntryPaused(entry.metadata) ? (
+          {!isCompletedTask && (entry.next_due_date || isPlan || isEntryPaused(entry.metadata)) ? (
             <span className={`rounded-xl border px-2 py-1 text-[11px] font-medium ${getToneClasses(due.tone, accent === "favorite")}`}>
               {due.label}
             </span>
@@ -737,7 +752,23 @@ function CompactDashboardListItem({
               {formatMoney(entry.price, entry.metadata.currency)}
             </span>
           ) : null}
-          {!isPlan && (due.tone === "overdue" || due.tone === "today") ? (
+          {isCompletedTask ? (
+            <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-200">
+              {taskCompletedAt ? `Completed · ${taskCompletedAt}` : "Completed"}
+            </span>
+          ) : null}
+          {isTask ? (
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-7 px-2 text-[11px]"
+              disabled={taskStatusSaving}
+              onClick={() => onSetTaskStatus(entry, isCompletedTask ? "active" : "completed")}
+            >
+              {isCompletedTask ? "Reopen" : "Complete"}
+            </Button>
+          ) : null}
+          {!isTask && !isPlan && (due.tone === "overdue" || due.tone === "today") ? (
             <Button
               size="sm"
               variant="outline"
@@ -758,7 +789,7 @@ function CompactDashboardListItem({
           />
         </div>
       </div>
-      {actionExpanded && (due.tone === "overdue" || due.tone === "today") && !isPlan ? (
+      {actionExpanded && (due.tone === "overdue" || due.tone === "today") && !isPlan && !isTask ? (
         <div className="mt-2 flex justify-end gap-2">
           <input
             type="date"
@@ -808,10 +839,12 @@ function CompactDashboardList({
   onDoneDateChange,
   onDonePriceChange,
   onSetPlanSessionStatus,
+  onSetTaskStatus,
   onSetHistoryRetention,
   favoriteSavingIds,
   entryDoneSavingIds,
   planSessionSavingIds,
+  taskStatusSavingIds,
   historyRetentionSavingIds,
   expandedDoneIds,
   onToggleDoneAction,
@@ -829,10 +862,12 @@ function CompactDashboardList({
   onDoneDateChange: (entryId: string, date: string) => void;
   onDonePriceChange: (entryId: string, price: string) => void;
   onSetPlanSessionStatus: (session: PlanSession, status: PlanSessionStatus, effortLevel?: PlanEffortLevel) => void;
+  onSetTaskStatus: (entry: Entry, status: TaskStatus) => void;
   onSetHistoryRetention: (entry: Entry, choice: HistoryRetentionChoice) => void;
   favoriteSavingIds: Set<string>;
   entryDoneSavingIds: Set<string>;
   planSessionSavingIds: Set<string>;
+  taskStatusSavingIds: Set<string>;
   historyRetentionSavingIds: Set<string>;
   expandedDoneIds: Set<string>;
   onToggleDoneAction: (entryId: string) => void;
@@ -866,6 +901,7 @@ function CompactDashboardList({
             onDoneDateChange={(date) => onDoneDateChange(entry.id, date)}
             onDonePriceChange={(price) => onDonePriceChange(entry.id, price)}
             onSetPlanSessionStatus={onSetPlanSessionStatus}
+            onSetTaskStatus={onSetTaskStatus}
             onSetHistoryRetention={onSetHistoryRetention}
             favoriteSaving={favoriteSavingIds.has(entry.id)}
             entryDoneSaving={entryDoneSavingIds.has(entry.id)}
@@ -873,6 +909,8 @@ function CompactDashboardList({
               getNextScheduledPlanSession(planSessionsByEntryId.get(entry.id) ?? [])?.id &&
                 planSessionSavingIds.has(getNextScheduledPlanSession(planSessionsByEntryId.get(entry.id) ?? [])!.id)
             )}
+            taskStatusSaving={taskStatusSavingIds.has(entry.id)}
+            taskStatus={getTaskStatus(entry.metadata)}
             historyRetentionSaving={historyRetentionSavingIds.has(entry.id)}
             actionExpanded={expandedDoneIds.has(entry.id)}
             onToggleAction={() => onToggleDoneAction(entry.id)}
@@ -1088,12 +1126,14 @@ type EntrySectionProps = {
   onDoneDateChange: (entryId: string, date: string) => void;
   onDonePriceChange: (entryId: string, price: string) => void;
   onSetPlanSessionStatus: (session: PlanSession, status: PlanSessionStatus, effortLevel?: PlanEffortLevel) => void;
+  onSetTaskStatus: (entry: Entry, status: TaskStatus) => void;
   onSetReadingStatus: (entry: Entry, status: ReadingStatus) => void;
   onSaveReadingNotes: (entry: Entry, notes: string) => Promise<void>;
   onSetHistoryRetention: (entry: Entry, choice: HistoryRetentionChoice) => void;
   favoriteSavingIds: Set<string>;
   entryDoneSavingIds: Set<string>;
   planSessionSavingIds: Set<string>;
+  taskStatusSavingIds: Set<string>;
   readingStatusSavingIds: Set<string>;
   readingNotesSavingIds: Set<string>;
   historyRetentionSavingIds: Set<string>;
@@ -1116,12 +1156,14 @@ function EntrySection({
   onDoneDateChange,
   onDonePriceChange,
   onSetPlanSessionStatus,
+  onSetTaskStatus,
   onSetReadingStatus,
   onSaveReadingNotes,
   onSetHistoryRetention,
   favoriteSavingIds,
   entryDoneSavingIds,
   planSessionSavingIds,
+  taskStatusSavingIds,
   readingStatusSavingIds,
   readingNotesSavingIds,
   historyRetentionSavingIds,
@@ -1176,10 +1218,12 @@ function EntrySection({
           onDoneDateChange={onDoneDateChange}
           onDonePriceChange={onDonePriceChange}
           onSetPlanSessionStatus={onSetPlanSessionStatus}
+          onSetTaskStatus={onSetTaskStatus}
           onSetHistoryRetention={onSetHistoryRetention}
           favoriteSavingIds={favoriteSavingIds}
           entryDoneSavingIds={entryDoneSavingIds}
           planSessionSavingIds={planSessionSavingIds}
+          taskStatusSavingIds={taskStatusSavingIds}
           historyRetentionSavingIds={historyRetentionSavingIds}
           expandedDoneIds={expandedDoneIds}
           onToggleDoneAction={onToggleDoneAction}
@@ -1213,12 +1257,13 @@ export default function Dashboard({ searchQuery = "" }: DashboardProps) {
   const [doneDates, setDoneDates] = useState<Record<string, string>>({});
   const [donePrices, setDonePrices] = useState<Record<string, string>>({});
   const [planSessionSavingIds, setPlanSessionSavingIds] = useState<Set<string>>(() => new Set());
+  const [taskStatusSavingIds, setTaskStatusSavingIds] = useState<Set<string>>(() => new Set());
   const [readingStatusSavingIds, setReadingStatusSavingIds] = useState<Set<string>>(() => new Set());
   const [readingNotesSavingIds, setReadingNotesSavingIds] = useState<Set<string>>(() => new Set());
   const [historyRetentionSavingIds, setHistoryRetentionSavingIds] = useState<Set<string>>(() => new Set());
   const [expandedDoneIds, setExpandedDoneIds] = useState<Set<string>>(() => new Set());
   const [collapsedSections, setCollapsedSections] = useState<Set<string>>(
-    () => new Set(["Upcoming", "Unscheduled"])
+    () => new Set(["Upcoming", "Unscheduled", "Completed tasks"])
   );
   const [reviewDate, setReviewDate] = useState(() => new Date());
   const currentWeekWindow = useMemo(() => getCurrentWeekWindow(reviewDate), [reviewDate]);
@@ -1384,6 +1429,26 @@ export default function Dashboard({ searchQuery = "" }: DashboardProps) {
       setPlanSessionSavingIds((current) => {
         const next = new Set(current);
         next.delete(session.id);
+        return next;
+      });
+    }
+  };
+
+  const handleSetTaskStatus = async (entry: Entry, status: TaskStatus) => {
+    if (taskStatusSavingIds.has(entry.id)) return;
+
+    setError(null);
+    setTaskStatusSavingIds((current) => new Set(current).add(entry.id));
+    try {
+      await updateTaskStatus(entry, status);
+      await refreshData();
+    } catch (saveError) {
+      console.error(saveError);
+      setError(status === "completed" ? "Unable to complete this task." : "Unable to reopen this task.");
+    } finally {
+      setTaskStatusSavingIds((current) => {
+        const next = new Set(current);
+        next.delete(entry.id);
         return next;
       });
     }
@@ -1708,8 +1773,13 @@ export default function Dashboard({ searchQuery = "" }: DashboardProps) {
     const upcoming: Entry[] = [];
     const readingList: Entry[] = [];
     const unscheduled: Entry[] = [];
+    const completedTasks: Entry[] = [];
 
     filteredEntries.forEach((entry) => {
+      if (isTaskEntry(entry) && getTaskStatus(entry.metadata) === "completed") {
+        completedTasks.push(entry);
+        return;
+      }
       const planSession = getNextScheduledPlanSession(planSessionsByEntryId.get(entry.id) ?? []);
       const dueDate = isPlanEntry(entry) ? planSession?.session_date ?? null : entry.next_due_date;
       const summary = computeTimeSummary(entry.entry_date, dueDate);
@@ -1775,6 +1845,17 @@ export default function Dashboard({ searchQuery = "" }: DashboardProps) {
         description: "Tracked memories without a next due date.",
         entries: sortUnscheduledDashboardEntries(unscheduled, latestSubscriptionLogDates),
       },
+      {
+        title: "Completed tasks",
+        description: "Tasks you have completed. Reopen one to return it to your active list.",
+        entries: [...completedTasks].sort((a, b) => {
+          const aCompletedAt = Date.parse(String(a.metadata.task_completed_at ?? ""));
+          const bCompletedAt = Date.parse(String(b.metadata.task_completed_at ?? ""));
+          const aSortDate = Number.isFinite(aCompletedAt) ? aCompletedAt : Number.NEGATIVE_INFINITY;
+          const bSortDate = Number.isFinite(bCompletedAt) ? bCompletedAt : Number.NEGATIVE_INFINITY;
+          return bSortDate - aSortDate;
+        }),
+      },
     ];
   }, [filteredEntries, latestSubscriptionLogDates, planSessionsByEntryId, sortOption]);
 
@@ -1797,12 +1878,14 @@ export default function Dashboard({ searchQuery = "" }: DashboardProps) {
       onDoneDateChange={handleDoneDateChange}
       onDonePriceChange={handleDonePriceChange}
       onSetPlanSessionStatus={handleSetPlanSessionStatus}
+      onSetTaskStatus={handleSetTaskStatus}
       onSetReadingStatus={handleSetReadingStatus}
       onSaveReadingNotes={handleSaveReadingNotes}
       onSetHistoryRetention={handleSetHistoryRetention}
       favoriteSavingIds={favoriteSavingIds}
       entryDoneSavingIds={entryDoneSavingIds}
       planSessionSavingIds={planSessionSavingIds}
+      taskStatusSavingIds={taskStatusSavingIds}
       readingStatusSavingIds={readingStatusSavingIds}
       readingNotesSavingIds={readingNotesSavingIds}
       historyRetentionSavingIds={historyRetentionSavingIds}

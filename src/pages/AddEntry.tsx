@@ -26,6 +26,7 @@ import {
 } from "@/lib/subscriptions";
 import { computeTimeSummary, formatYearMonthDayDuration } from "@/lib/timeUtils";
 import { createListItem, getListItems, sortListItems, type ListItem } from "@/lib/listItems";
+import { getTaskStatus, isTaskCategory } from "@/lib/taskStatus";
 import {
   getBookTopicReadingEntries,
   mergeBookReadingItemsIntoTopics,
@@ -756,6 +757,15 @@ export default function AddEntry() {
         : existingEntry?.metadata.history_retention_choice === "app_default"
           ? "app_default"
           : null;
+    const taskCompletedAt =
+      typeof existingEntry?.metadata.task_completed_at === "string"
+        ? existingEntry.metadata.task_completed_at
+        : null;
+    const taskStatus = isTaskCategory(category)
+      ? existingEntry
+        ? getTaskStatus(existingEntry.metadata)
+        : "active"
+      : null;
 
     setSaving(true);
     const payload = {
@@ -818,6 +828,8 @@ export default function AddEntry() {
         history_retention_choice: historyRetentionChoice,
         paused_at: isRoutine || isRecurringList || isSubscription ? existingEntry?.metadata.paused_at ?? null : null,
         currency: hasCost || (isList && listTrackPrices) ? currency : null,
+        task_status: taskStatus,
+        task_completed_at: taskStatus === "completed" ? taskCompletedAt : null,
       },
       price: hasCost ? priceValue : null,
       notes: notes.trim() ? notes.trim() : null,

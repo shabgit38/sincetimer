@@ -14,6 +14,7 @@ import {
 import { computeTimeSummary, formatYearMonthDayDuration, formatYearMonthDaySpan } from "@/lib/timeUtils";
 import { getListItems, sortListItems } from "@/lib/listItems";
 import { getNextRecurrenceDate, getRoutineRecurrenceConfig } from "@/lib/recurrence";
+import { getTaskStatus, isTaskEntry, type TaskStatus } from "@/lib/taskStatus";
 import {
   deleteEntry,
   deleteHistory,
@@ -23,6 +24,7 @@ import {
   logEntryAgain,
   pauseEntry,
   resumeEntry,
+  updateTaskStatus,
   updateEntry,
   updateHistory,
 } from "@/lib/db";
@@ -169,6 +171,8 @@ export default function EntryDetail() {
   const [pauseError, setPauseError] = useState<string | null>(null);
   const [historyRetentionSaving, setHistoryRetentionSaving] = useState(false);
   const [historyRetentionError, setHistoryRetentionError] = useState<string | null>(null);
+  const [taskStatusSaving, setTaskStatusSaving] = useState(false);
+  const [taskStatusError, setTaskStatusError] = useState<string | null>(null);
 
   useEffect(() => {
     const load = async () => {
@@ -489,6 +493,21 @@ export default function EntryDetail() {
     }
   };
 
+  const handleSetTaskStatus = async (status: TaskStatus) => {
+    if (!entry || taskStatusSaving) return;
+    setTaskStatusSaving(true);
+    setTaskStatusError(null);
+    try {
+      const metadata = await updateTaskStatus(entry, status);
+      setEntry({ ...entry, metadata, updated_at: new Date().toISOString() });
+    } catch (saveError) {
+      console.error(saveError);
+      setTaskStatusError(status === "completed" ? "Unable to complete this task." : "Unable to reopen this task.");
+    } finally {
+      setTaskStatusSaving(false);
+    }
+  };
+
   if (loading) {
     return (
       <section className="rounded-xl border border-stone-200 bg-white p-8 shadow-sm">
@@ -550,6 +569,8 @@ export default function EntryDetail() {
   const hospital = isHealthRecord ? getStringMetadata(entry.metadata, "hospital") : "";
   const tags = getTags(entry.metadata);
   const isFavorite = getBooleanMetadata(entry.metadata, "favorite");
+  const isTask = isTaskEntry(entry);
+  const taskStatus = getTaskStatus(entry.metadata);
   const completedCount = getNumberMetadata(entry.metadata, "completed_count") ?? 0;
   const keepHistoryForever = entry.metadata.keep_history_forever === true;
 
@@ -563,6 +584,17 @@ export default function EntryDetail() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          {isTask ? (
+            <Button
+              variant={taskStatus === "completed" ? "outline" : "default"}
+              size="md"
+              className="h-12"
+              disabled={taskStatusSaving}
+              onClick={() => void handleSetTaskStatus(taskStatus === "completed" ? "active" : "completed")}
+            >
+              {taskStatusSaving ? "Saving..." : taskStatus === "completed" ? "Reopen task" : "Complete task"}
+            </Button>
+          ) : null}
           {pauseEligible ? (
             <Button
               variant="outline"
@@ -598,6 +630,11 @@ export default function EntryDetail() {
           </Button>
         </div>
       </div>
+      {taskStatusError ? (
+        <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-500/30 dark:bg-rose-950/30 dark:text-rose-200">
+          {taskStatusError}
+        </p>
+      ) : null}
       {pauseEligible ? (
         <div className="rounded-xl border border-stone-200 bg-stone-50 px-4 py-3 text-sm text-stone-600 dark:border-white/10 dark:bg-white/[0.04] dark:text-stone-300">
           <p>

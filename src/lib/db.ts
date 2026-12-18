@@ -9,6 +9,7 @@ import { parseExpenseDefaults } from '@/finance/expenses/expenseData';
 import type { ExpenseItem } from '@/finance/expenses/expenseTypes';
 import { parseCorpusPlannerDefaults } from '@/finance/corpusPlannerDefaults';
 import type { CorpusPlannerDefaults } from '@/finance/corpusPlannerDefaults';
+import { getTaskStatusMetadata, isTaskEntry, type TaskStatus } from '@/lib/taskStatus';
 
 const defaultAreaNames = ['home', 'work', 'personal', 'health'];
 const defaultCategoryNames = [
@@ -292,6 +293,14 @@ export async function updateEntry(id: string, updates: Partial<EntryPayload>): P
     .eq('id', id);
 
   if (error) throw error;
+}
+
+export async function updateTaskStatus(entry: Entry, status: TaskStatus): Promise<Record<string, unknown>> {
+  if (!isTaskEntry(entry)) throw new Error('Only task entries can be completed or reopened.');
+
+  const metadata = getTaskStatusMetadata(entry.metadata, status);
+  await updateEntry(entry.id, { metadata });
+  return metadata;
 }
 
 export async function pauseEntry(entry: Entry): Promise<void> {

@@ -335,6 +335,10 @@ export default async function handler(request: VercelRequest, response: VercelRe
       }
 
       for (const entry of userEntries) {
+        if (entry.category.trim().toLocaleLowerCase() === 'task' && entry.metadata.task_status === 'completed') {
+          skipped += 1;
+          continue;
+        }
         if (typeof entry.metadata?.paused_at === 'string') {
           skipped += 1;
           continue;
