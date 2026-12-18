@@ -78,11 +78,14 @@ export function getVisibleReadingEntries(entries: Entry[]) {
   const archivedGroupIds = new Set(
     entries.filter(isArchivedReadingGroup).map((entry) => entry.id)
   );
+  const existingEntryIds = new Set(entries.map((entry) => entry.id));
 
   return entries.filter((entry) => {
     if (isArchivedReadingGroup(entry)) return false;
     const sourceGroupId = entry.metadata.reading_migration_source_group_id;
-    return typeof sourceGroupId !== "string" || archivedGroupIds.has(sourceGroupId);
+    return typeof sourceGroupId !== "string" ||
+      archivedGroupIds.has(sourceGroupId) ||
+      !existingEntryIds.has(sourceGroupId);
   });
 }
 

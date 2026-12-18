@@ -77,6 +77,7 @@ describe("reading item migration helpers", () => {
     group.metadata.reading_archived = true;
     expect(getArchivedReadingGroups([group])).toEqual([group]);
     expect(getVisibleReadingEntries([group, child, other]).map((entry) => entry.id)).toEqual(["book-entry", "other-entry"]);
+    expect(getVisibleReadingEntries([child, other]).map((entry) => entry.id)).toEqual(["book-entry", "other-entry"]);
   });
 
   it("uses the stored reading type and marks unset legacy types as Other", () => {

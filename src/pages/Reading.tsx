@@ -4,7 +4,7 @@ import { useSearchParams } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
 import ReadingTypeField from "@/components/reading/ReadingTypeField";
-import { deleteEntry, getAllEntries, insertEntries, insertEntry, updateEntry } from "@/lib/db";
+import { deleteEntries, deleteEntry, getAllEntries, insertEntries, insertEntry, updateEntry } from "@/lib/db";
 import { getReadingBooks, type ReadingBook } from "@/lib/readingBooks";
 import {
   createReadingBookEntryPayloads,
@@ -251,77 +251,69 @@ function ReadingListItem({
   const isFavorite = entry.metadata.favorite === true;
   const books = getReadingBooks(entry);
   const selectedBookId = getStringMetadata(entry, "reading_selected_book_id");
-  const type = books.length > 0 ? "book" : getReadingType(entry.metadata);
 
   return (
     <div
       ref={itemRef}
-      className={`rounded-xl border-b border-stone-200 px-2 py-3 last:border-b-0 dark:border-white/10 ${
+      className={`rounded-xl border-b border-stone-200 px-2 py-2 last:border-b-0 dark:border-white/10 ${
         focused ? "bg-sky-50 ring-2 ring-sky-300/70 dark:bg-sky-400/10 dark:ring-sky-300/40" : ""
       }`}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-medium text-stone-600 dark:bg-white/[0.08] dark:text-stone-300">
-              {getReadingTypeLabel(type)}
-            </span>
-            <p className="text-[11px] uppercase tracking-[0.16em] text-stone-500 dark:text-stone-400">{topic}</p>
-          </div>
-          <h3 className="mt-1 break-words text-sm font-semibold text-stone-950 dark:text-stone-50">{entry.title}</h3>
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+        <div className="min-w-0 sm:flex-1">
+          <h3 className="break-words text-sm font-semibold leading-tight text-stone-950 dark:text-stone-50">{entry.title}</h3>
+          <p className="mt-0.5 truncate text-xs text-stone-500 dark:text-stone-400">{topic}</p>
         </div>
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5 sm:justify-end">
           <button
             type="button"
-            className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition ${isFavorite ? "border-amber-300 bg-amber-50 text-amber-600 dark:border-amber-300/50 dark:bg-amber-300/10 dark:text-amber-200" : "border-stone-300 text-stone-500 hover:border-amber-300 hover:text-amber-600 dark:border-white/15 dark:text-stone-400 dark:hover:border-amber-300/50 dark:hover:text-amber-200"}`}
+            className={`inline-flex h-7 w-7 items-center justify-center rounded-lg border transition ${isFavorite ? "border-amber-300 bg-amber-50 text-amber-600 dark:border-amber-300/50 dark:bg-amber-300/10 dark:text-amber-200" : "border-stone-300 text-stone-500 hover:border-amber-300 hover:text-amber-600 dark:border-white/15 dark:text-stone-400 dark:hover:border-amber-300/50 dark:hover:text-amber-200"}`}
             onClick={() => onToggleFavorite(entry)}
             aria-label={isFavorite ? `Remove ${entry.title} from favorites` : `Add ${entry.title} to favorites`}
             title={isFavorite ? "Remove from favorites" : "Add to favorites"}
           >
-            <Star className={`h-4 w-4 ${isFavorite ? "fill-current" : ""}`} />
+            <Star className={`h-3.5 w-3.5 ${isFavorite ? "fill-current" : ""}`} />
           </button>
         {url ? (
           <a
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-stone-300 text-stone-600 transition hover:border-stone-500 hover:text-stone-950 dark:border-white/15 dark:text-stone-300 dark:hover:border-white/35 dark:hover:text-stone-50"
+            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-stone-300 text-stone-600 transition hover:border-stone-500 hover:text-stone-950 dark:border-white/15 dark:text-stone-300 dark:hover:border-white/35 dark:hover:text-stone-50"
             href={url}
             target="_blank"
             rel="noreferrer"
             aria-label={`Open ${entry.title}`}
           >
-            <ExternalLink className="h-4 w-4" />
+            <ExternalLink className="h-3.5 w-3.5" />
           </a>
         ) : null}
-        </div>
-      </div>
-      <div className="mt-2 flex flex-col items-start gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+      <div className="flex flex-wrap items-center gap-1.5">
         <div className="flex flex-wrap items-center gap-2">
           <Button
             size="sm"
             variant="outline"
-            className="h-8 w-9 border-sky-300/70 bg-transparent px-0 text-sky-700 hover:border-sky-400 hover:bg-sky-50 dark:border-sky-300/65 dark:bg-transparent dark:text-sky-200 dark:hover:border-sky-200 dark:hover:bg-sky-400/10"
+            className="h-7 w-8 border-sky-300/70 bg-transparent px-0 text-sky-700 hover:border-sky-400 hover:bg-sky-50 dark:border-sky-300/65 dark:bg-transparent dark:text-sky-200 dark:hover:border-sky-200 dark:hover:bg-sky-400/10"
             onClick={() => onStartEdit(entry)}
             aria-label={`Edit ${entry.title}`}
             title="Edit"
           >
-            <Pencil className="h-[18px] w-[18px] stroke-[2.4]" />
+            <Pencil className="h-4 w-4" />
           </Button>
           <Button
             size="sm"
             variant="outline"
-            className="h-8 w-9 border-red-300/70 bg-transparent px-0 text-red-700 hover:border-red-400 hover:bg-red-50 dark:border-red-300/65 dark:bg-transparent dark:text-red-200 dark:hover:border-red-200 dark:hover:bg-red-400/10"
+            className="h-7 w-8 border-red-300/70 bg-transparent px-0 text-red-700 hover:border-red-400 hover:bg-red-50 dark:border-red-300/65 dark:bg-transparent dark:text-red-200 dark:hover:border-red-200 dark:hover:bg-red-400/10"
             onClick={() => onDelete(entry)}
             aria-label={`Delete ${entry.title}`}
             title="Delete"
           >
-            <Trash2 className="h-[18px] w-[18px]" />
+            <Trash2 className="h-4 w-4" />
           </Button>
-          <span className={`rounded-full px-2.5 py-1 text-[11px] font-medium ${statusChipClass(status)}`}>
+          <span className={`rounded-full px-2 py-1 text-[10px] font-medium ${statusChipClass(status)}`}>
             {status === "reading" ? "Reading" : status === "done" ? "Done" : "To read"}
           </span>
         </div>
-        <div className="flex w-full flex-wrap items-center justify-start gap-1.5 text-[11px] sm:w-auto sm:justify-end">
+        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
           <select
-              className={`${inputClass} h-8 cursor-pointer py-0 disabled:cursor-wait disabled:opacity-70`}
+              className={`${inputClass} h-7 cursor-pointer px-2 py-0 text-xs disabled:cursor-wait disabled:opacity-70`}
               value=""
               onChange={(event) => {
                 if (event.target.value) onStatusChange(entry, event.target.value as ReadingStatus);
@@ -335,22 +327,24 @@ function ReadingListItem({
               <option value="done">Done</option>
             </select>
           {priority ? (
-            <span className="rounded-full bg-stone-100 px-2.5 py-1 font-medium text-stone-600 dark:bg-white/[0.06] dark:text-stone-300">
+            <span className="rounded-full bg-stone-100 px-2 py-1 text-[10px] font-medium text-stone-600 dark:bg-white/[0.06] dark:text-stone-300">
               Priority {priority}
             </span>
           ) : null}
           {status !== "done" ? (
-            <span className="rounded-full bg-stone-100 px-2.5 py-1 font-medium text-stone-600 dark:bg-white/[0.06] dark:text-stone-300">
+            <span className="rounded-full bg-stone-100 px-2 py-1 text-[10px] font-medium text-stone-600 dark:bg-white/[0.06] dark:text-stone-300">
               {elapsedDays === null
                 ? "Date unknown"
-                : `${elapsedDays} days since ${status === "reading" ? "reading" : "created"}`}
+                : `${elapsedDays}d since ${status === "reading" ? "reading" : "created"}`}
             </span>
           ) : null}
           {completedDate ? (
-            <span className="rounded-full bg-stone-100 px-2.5 py-1 font-medium text-stone-600 dark:bg-white/[0.06] dark:text-stone-300">
-              Completed {getDateInputValue(completedDate)}
+            <span className="rounded-full bg-stone-100 px-2 py-1 text-[10px] font-medium text-stone-600 dark:bg-white/[0.06] dark:text-stone-300">
+              Done {getDateInputValue(completedDate)}
             </span>
           ) : null}
+        </div>
+      </div>
         </div>
       </div>
       {books.length > 0 ? (
@@ -600,7 +594,7 @@ export default function Reading() {
     const bookCount = getReadingBooks(entry).length;
     if (bookCount === 0) return;
     if (!window.confirm(
-      `Create ${bookCount} individual reading entries? The original list will be kept in the archive.`
+      `Create ${bookCount} individual reading entries and delete the original list?`
     )) return;
 
     setSavingEntryId(entry.id);
@@ -640,19 +634,35 @@ export default function Reading() {
 
       const missingPayloads = payloads.filter((_, index) => !existingByIndex.has(index));
       await insertEntries(missingPayloads);
-
-      await updateEntry(currentGroup.id, {
-        metadata: {
-          ...currentGroup.metadata,
-          reading_archived: true,
-          reading_archived_at: new Date().toISOString(),
-          reading_split_item_count: payloads.length,
-        },
-      });
+      await deleteEntry(currentGroup.id);
       await loadReading();
     } catch (splitError) {
       console.error(splitError);
       setError("Unable to split this book list. The original is preserved; retry the split to continue.");
+    } finally {
+      setSavingEntryId(null);
+    }
+  };
+
+  const handleDeleteArchivedGroups = async () => {
+    if (archivedGroups.length === 0 || savingEntryId) return;
+    if (!window.confirm(
+      `Permanently delete ${archivedGroups.length} archived original ${archivedGroups.length === 1 ? "list" : "lists"}? The split reading entries will remain.`
+    )) return;
+    const confirmedIds = new Set(archivedGroups.map((group) => group.id));
+
+    setSavingEntryId("archived-groups");
+    setError(null);
+    try {
+      const currentEntries = await getAllEntries();
+      const currentArchivedGroups = getArchivedReadingGroups(
+        currentEntries.filter((entry) => normalizeCategory(entry.category) === "reading")
+      ).filter((group) => confirmedIds.has(group.id));
+      await deleteEntries(currentArchivedGroups.map((group) => group.id));
+      await loadReading();
+    } catch (deleteError) {
+      console.error(deleteError);
+      setError("Unable to delete archived original lists.");
     } finally {
       setSavingEntryId(null);
     }
@@ -939,7 +949,7 @@ export default function Reading() {
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_300px]">
       {loading ? (
         <div className="rounded-2xl border border-dashed border-[#ff8080] bg-white p-8 text-sm text-stone-500 dark:border-[#ff8080] dark:bg-white/[0.04] xl:col-span-2">Loading reading list...</div>
-      ) : visibleEntries.length === 0 && archivedGroups.length === 0 ? (
+      ) : visibleEntries.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-[#ff8080] bg-white p-8 text-sm text-stone-500 dark:border-[#ff8080] dark:bg-white/[0.04] xl:col-span-2">No reading items yet.</div>
       ) : (
         <>
@@ -1066,42 +1076,20 @@ export default function Reading() {
         </form>
       </div>
       {archivedGroups.length > 0 ? (
-        <section className="rounded-2xl border border-stone-200 bg-white p-4 dark:border-white/10 dark:bg-white/[0.04]">
-          <h3 className="text-base font-semibold text-stone-950 dark:text-stone-50">Archived original book lists</h3>
-          <p className="mt-1 text-xs text-stone-500 dark:text-stone-400">
-            These source lists are kept as read-only copies after splitting.
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-stone-200 bg-white px-4 py-3 dark:border-white/10 dark:bg-white/[0.04]">
+          <p className="text-sm text-stone-600 dark:text-stone-300">
+            {archivedGroups.length} archived original {archivedGroups.length === 1 ? "list" : "lists"} remain.
           </p>
-          <ul className="mt-3 space-y-2">
-            {archivedGroups.map((group) => {
-              const books = getReadingBooks(group);
-              return (
-                <li key={group.id} className="rounded-lg border border-stone-200 px-3 py-2 dark:border-white/10">
-                  <details>
-                    <summary className="cursor-pointer text-sm font-medium text-stone-800 dark:text-stone-100">
-                      {group.title} ({books.length} {books.length === 1 ? "book" : "books"})
-                    </summary>
-                    <p className="mt-2 text-xs text-stone-500 dark:text-stone-400">
-                      Topic: {getStringMetadata(group, "reading_topic") || "General"}
-                    </p>
-                    <ul className="mt-2 space-y-1">
-                      {books.map((book) => (
-                        <li key={book.id} className="flex items-center justify-between gap-2 text-sm text-stone-700 dark:text-stone-200">
-                          <span>{book.title}</span>
-                          <span className="text-xs capitalize">{book.status.replace("_", " ")}</span>
-                        </li>
-                      ))}
-                    </ul>
-                    {group.notes ? (
-                      <p className="mt-2 whitespace-pre-line text-sm text-stone-600 dark:text-stone-300">
-                        {group.notes}
-                      </p>
-                    ) : null}
-                  </details>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={Boolean(savingEntryId)}
+            onClick={() => void handleDeleteArchivedGroups()}
+          >
+            Delete archived originals
+          </Button>
+        </div>
       ) : null}
     </section>
   );

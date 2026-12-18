@@ -24,7 +24,7 @@ For browser push notifications, also configure `VITE_VAPID_PUBLIC_KEY`.
 
 ## Reading items
 
-The Reading page stores each new book, article, or blog post as its own item. Type, title, optional link, topic, status, and priority are saved independently. Existing grouped book lists are left intact until you choose **Split into individual entries**; the original list remains available in the archive afterward.
+The Reading page stores each new book, article, or blog post as its own item. Type, title, optional link, topic, status, and priority are saved independently. Existing grouped book lists are left intact until you choose **Split into individual entries**; the original list is deleted after its individual entries are saved.
 
 ## Supabase setup
 
