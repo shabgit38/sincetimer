@@ -9,6 +9,7 @@ import { getReadingBooks, type ReadingBook } from "@/lib/readingBooks";
 import {
   createReadingBookEntryPayloads,
   getArchivedReadingGroups,
+  getCustomReadingTypes,
   getReadingType,
   getReadingTypeLabel,
   getVisibleReadingEntries,
@@ -377,12 +378,14 @@ function ReadingListItem({
 
 function ReadingEditForm({
   draft,
+  customTypes,
   saving,
   onChange,
   onCancel,
   onSave,
 }: {
   draft: ReadingEditDraft;
+  customTypes: string[];
   saving: boolean;
   onChange: (draft: ReadingEditDraft) => void;
   onCancel: () => void;
@@ -399,8 +402,9 @@ function ReadingEditForm({
           id="reading-edit-type"
           value={draft.type}
           onChange={(type) => onChange({ ...draft, type })}
+          customTypes={customTypes}
           labelClassName="grid gap-1 text-xs font-medium text-stone-600 dark:text-stone-300"
-          selectClassName={inputClass}
+          inputClassName={inputClass}
         />
         <label className="grid gap-1 text-xs font-medium text-stone-600 dark:text-stone-300">
           Link
@@ -519,6 +523,7 @@ export default function Reading() {
 
   const visibleEntries = useMemo(() => getVisibleReadingEntries(entries), [entries]);
   const archivedGroups = useMemo(() => getArchivedReadingGroups(entries), [entries]);
+  const customReadingTypes = useMemo(() => getCustomReadingTypes(entries), [entries]);
 
   const columns = useMemo(() => {
     return {
@@ -653,10 +658,15 @@ export default function Reading() {
     setError(null);
     const trimmedUrl = url.trim();
     const trimmedTitle = title.trim();
+    const trimmedType = readingType.trim();
     const trimmedTopic = topic.trim();
     const trimmedNotes = notes.trim();
     if (!trimmedTitle) {
       setError("Title is required.");
+      return;
+    }
+    if (!trimmedType) {
+      setError("Type is required.");
       return;
     }
     if (!entryDate) {
@@ -681,7 +691,7 @@ export default function Reading() {
         next_due_date: null,
         repeat_interval_days: null,
         metadata: {
-          reading_type: readingType,
+          reading_type: trimmedType,
           reading_url: trimmedUrl || null,
           reading_topic: trimmedTopic || null,
           reading_status: status,
@@ -841,6 +851,7 @@ export default function Reading() {
     setError(null);
 
     const trimmedTitle = editDraft.title.trim();
+    const trimmedType = editDraft.type.trim();
     const trimmedUrl = editDraft.url.trim();
     const trimmedTopic = editDraft.topic.trim();
     const trimmedNotes = editDraft.notes.trim();
@@ -848,6 +859,10 @@ export default function Reading() {
 
     if (!trimmedTitle) {
       setError("Title is required.");
+      return;
+    }
+    if (!trimmedType) {
+      setError("Type is required.");
       return;
     }
     if (parsedPriority !== null && (!Number.isInteger(parsedPriority) || parsedPriority < 1 || parsedPriority > 5)) {
@@ -875,7 +890,7 @@ export default function Reading() {
         repeat_interval_days: null,
         metadata: {
           ...entry.metadata,
-          reading_type: editDraft.type,
+          reading_type: trimmedType,
           reading_url: trimmedUrl || null,
           reading_topic: trimmedTopic || null,
           reading_status: editDraft.status,
@@ -955,6 +970,7 @@ export default function Reading() {
                     {editingId === entry.id && editDraft ? (
                       <ReadingEditForm
                         draft={editDraft}
+                        customTypes={customReadingTypes}
                         saving={savingEntryId === entry.id}
                         onChange={setEditDraft}
                         onCancel={cancelEditing}
@@ -979,7 +995,7 @@ export default function Reading() {
                 {columns.done.map((entry) => (
                   <li key={entry.id} className="space-y-3">
                     <ReadingListItem entry={entry} onStatusChange={handleStatusChange} onToggleFavorite={handleToggleFavorite} onStartEdit={startEditing} onDelete={handleDelete} onSelectBook={handleSelectBook} onAddBook={handleAddBook} onRemoveBook={handleRemoveBook} onSplitBookList={handleSplitBookList} statusSaving={savingEntryId === entry.id} focused={focusedId === entry.id} itemRef={setItemRef(entry.id)} />
-                    {editingId === entry.id && editDraft ? <ReadingEditForm draft={editDraft} saving={savingEntryId === entry.id} onChange={setEditDraft} onCancel={cancelEditing} onSave={() => void handleSaveEdit(entry)} /> : null}
+                    {editingId === entry.id && editDraft ? <ReadingEditForm draft={editDraft} customTypes={customReadingTypes} saving={savingEntryId === entry.id} onChange={setEditDraft} onCancel={cancelEditing} onSave={() => void handleSaveEdit(entry)} /> : null}
                   </li>
                 ))}
               </ul>
@@ -996,8 +1012,9 @@ export default function Reading() {
             id="reading-new-type"
             value={readingType}
             onChange={setReadingType}
+            customTypes={customReadingTypes}
             labelClassName="grid gap-1 text-xs font-medium text-stone-600 dark:text-stone-300"
-            selectClassName={inputClass}
+            inputClassName={inputClass}
           />
           <label className="grid gap-1 text-xs font-medium text-stone-600 dark:text-stone-300">Title *<input className={inputClass} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Book, article, or post name" required /></label>
           <label className="grid gap-1 text-xs font-medium text-stone-600 dark:text-stone-300">Link (optional)<input className={inputClass} type="url" value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://..." /></label>

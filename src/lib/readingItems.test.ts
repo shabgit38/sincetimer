@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   createReadingBookEntryPayloads,
   getArchivedReadingGroups,
+  getCustomReadingTypes,
   getReadingType,
   getVisibleReadingEntries,
 } from "@/lib/readingItems";
@@ -79,6 +80,18 @@ describe("reading item migration helpers", () => {
 
   it("uses the stored reading type and marks unset legacy types as Other", () => {
     expect(getReadingType({ reading_type: "article" })).toBe("article");
+    expect(getReadingType({ reading_type: "Podcast" })).toBe("Podcast");
     expect(getReadingType({})).toBe("other");
+  });
+
+  it("offers previously used custom types as suggestions without duplicating presets", () => {
+    const entries = [
+      createEntry({ reading_type: "Podcast" }),
+      createEntry({ reading_type: " podcast " }),
+      createEntry({ reading_type: "book" }),
+      createEntry({ reading_type: "Newsletter" }),
+    ];
+
+    expect(getCustomReadingTypes(entries)).toEqual(["Newsletter", "Podcast"]);
   });
 });

@@ -4,33 +4,40 @@ type ReadingTypeFieldProps = {
   id: string;
   value: ReadingType;
   onChange: (value: ReadingType) => void;
+  customTypes?: string[];
   labelClassName: string;
-  selectClassName: string;
+  inputClassName: string;
 };
 
 export default function ReadingTypeField({
   id,
   value,
   onChange,
+  customTypes = [],
   labelClassName,
-  selectClassName,
+  inputClassName,
 }: ReadingTypeFieldProps) {
   return (
     <label className={labelClassName} htmlFor={id}>
       Type *
-      <select
+      <input
         id={id}
-        className={selectClassName}
+        className={inputClassName}
+        type="text"
         value={value}
-        onChange={(event) => onChange(event.target.value as ReadingType)}
+        onChange={(event) => onChange(event.target.value)}
+        list={`${id}-suggestions`}
+        placeholder="Book, Article, Podcast..."
         required
-      >
+      />
+      <datalist id={`${id}-suggestions`}>
         {readingTypes.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
+          <option key={option.value} value={option.value} label={option.label} />
         ))}
-      </select>
+        {customTypes.map((type) => (
+          <option key={type} value={type} />
+        ))}
+      </datalist>
     </label>
   );
 }

@@ -30,7 +30,7 @@ import { computeTimeSummary, formatYearMonthDayDuration } from "@/lib/timeUtils"
 import { createListItem, getListItems, sortListItems, type ListItem } from "@/lib/listItems";
 import { isTaskCategory } from "@/lib/taskStatus";
 import { getGoalTrackingMetadata } from "@/lib/goalTrackingMetadata";
-import { getReadingType, type ReadingType } from "@/lib/readingItems";
+import { getCustomReadingTypes, getReadingType, type ReadingType } from "@/lib/readingItems";
 import {
   getBookTopicReadingEntries,
   mergeBookReadingItemsIntoTopics,
@@ -493,6 +493,10 @@ export default function AddEntry() {
     () => entries.filter((entry) => normalizeCategory(entry.category) === "reading"),
     [entries]
   );
+  const customReadingTypes = useMemo(
+    () => getCustomReadingTypes(readingEntries),
+    [readingEntries]
+  );
   const bookTopicReadingEntries = useMemo(
     () => getBookTopicReadingEntries(readingEntries),
     [readingEntries]
@@ -612,6 +616,10 @@ export default function AddEntry() {
         return;
       }
       readingPriorityValue = parsed;
+    }
+    if (isReading && !readingType.trim()) {
+      setError("Reading type is required.");
+      return;
     }
 
     let planScheduleConfig: PlanScheduleConfig | null = null;
@@ -773,7 +781,7 @@ export default function AddEntry() {
         billing_cycle: isSubscription ? billingCycle : null,
         subscription_type: isSubscription ? subscriptionType : null,
         auto_renew: isSubscription && subscriptionType === "fixed" ? autoRenew : null,
-        reading_type: isReading ? readingType : null,
+        reading_type: isReading ? readingType.trim() : null,
         reading_url: isReading && readingUrl.trim() ? readingUrl.trim() : null,
         reading_topic: isReading && readingTopic.trim() ? readingTopic.trim() : null,
         reading_status: isReading ? readingStatus : null,
@@ -1464,8 +1472,9 @@ export default function AddEntry() {
                 id="readingType"
                 value={readingType}
                 onChange={setReadingType}
+                customTypes={customReadingTypes}
                 labelClassName="grid gap-2 text-sm font-medium text-stone-700 dark:text-stone-200"
-                selectClassName={inputClass}
+                inputClassName={inputClass}
               />
               <div className="grid gap-2">
                 <label className="text-sm font-medium text-stone-700 dark:text-stone-200" htmlFor="readingTopic">

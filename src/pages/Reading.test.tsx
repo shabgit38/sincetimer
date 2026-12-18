@@ -32,7 +32,7 @@ beforeEach(() => {
 });
 
 describe("Reading entry form", () => {
-  it("creates an individual article with an optional link and topic", async () => {
+  it("creates an individual item with a custom type, optional link, and topic", async () => {
     const user = userEvent.setup();
     render(
       <MemoryRouter>
@@ -40,7 +40,9 @@ describe("Reading entry form", () => {
       </MemoryRouter>
     );
 
-    await user.selectOptions(await screen.findByLabelText("Type *"), "article");
+    const typeInput = await screen.findByLabelText("Type *");
+    await user.clear(typeInput);
+    await user.type(typeInput, "Podcast");
     await user.type(screen.getByLabelText("Title *"), "A useful article");
     await user.type(screen.getByLabelText("Link (optional)"), "https://example.com/article");
     await user.type(screen.getByLabelText("Topic"), "Finance");
@@ -50,7 +52,7 @@ describe("Reading entry form", () => {
       expect.objectContaining({
         title: "A useful article",
         metadata: expect.objectContaining({
-          reading_type: "article",
+          reading_type: "Podcast",
           reading_url: "https://example.com/article",
           reading_topic: "Finance",
           reading_status: "to_read",

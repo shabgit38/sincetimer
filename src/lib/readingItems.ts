@@ -8,7 +8,7 @@ export const readingTypes = [
   { value: "other", label: "Other" },
 ] as const;
 
-export type ReadingType = (typeof readingTypes)[number]["value"];
+export type ReadingType = string;
 
 export function getReadingType(
   metadata: Record<string, unknown>,
@@ -19,11 +19,29 @@ export function getReadingType(
     ? readingTypes.find((readingType) => readingType.value === value)
     : undefined;
   if (option) return option.value;
+  if (typeof value === "string" && value.trim()) return value.trim();
   return fallback;
 }
 
 export function getReadingTypeLabel(type: ReadingType) {
-  return readingTypes.find((option) => option.value === type)?.label ?? "Other";
+  return readingTypes.find((option) => option.value === type)?.label ?? type;
+}
+
+export function getCustomReadingTypes(entries: Entry[]) {
+  const presetTypes = new Set(readingTypes.map((option) => option.value.toLocaleLowerCase()));
+  const typeNames = new Map<string, string>();
+
+  entries.forEach((entry) => {
+    const type = entry.metadata.reading_type;
+    if (typeof type !== "string" || !type.trim()) return;
+    const trimmedType = type.trim();
+    const normalizedType = trimmedType.toLocaleLowerCase();
+    if (!presetTypes.has(normalizedType) && !typeNames.has(normalizedType)) {
+      typeNames.set(normalizedType, trimmedType);
+    }
+  });
+
+  return [...typeNames.values()].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
 }
 
 export function isArchivedReadingGroup(entry: Entry) {
