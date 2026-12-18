@@ -27,8 +27,11 @@ Choose **Add Goal**, or use the edit icon on an existing goal. The form includes
   - Every N weeks
   - A selected day of each month
   - A specific date
-- **Session minutes:** Store the planned duration for a session.
-- **Plan status:** Set the plan to Active, Paused, or Completed.
+- **Session minutes:** Store an informational duration; it does not currently change generated sessions.
+  - **Plan status:**
+    - **Active** plans follow their generated schedule and allow session actions.
+    - **Paused** plans stop reminders and session actions. When resumed, remaining scheduled sessions and the end date move forward by the number of calendar days paused. Completed and missed history is not shifted.
+    - **Completed** plans stop reminders and session actions. Remaining scheduled sessions become Skipped; completed history is retained. Changing the status back to Active restores those plan-skipped sessions.
 - **Topic backlog:** Collect ideas relevant to this goal. Separate topics with a blank line. For the goal titled **Just Read**, use **Import book-topic items** to import only Reading entries whose topic contains the whole word “book” or “books”, regardless of reading status. Each backlog item contains the reading title and, when present, its notes on the next line. Existing topics are kept. A single line break or comma remains part of the same topic. The backlog is not connected to the app's separate todo list.
 - **Notes:** Add optional details about the goal. Notes are entered once for either a goal or plan.
 
@@ -75,6 +78,8 @@ Each session card displays its date and status. For editable sessions, available
 
 Scheduled sessions earlier than today are automatically marked missed when plans are loaded. Updating a session's date or status refreshes the goal data and next due date.
 
+Paused and completed plans are read-only in the session calendar. Paused sessions retain their scheduled status until the plan resumes; completed plans mark remaining scheduled sessions as Skipped.
+
 ## 6. Understanding the metrics
 
 - **Done: X/Y** means completed sessions divided by all sessions recorded for the goal.
@@ -89,5 +94,6 @@ The denominator in **Done** includes every session status, not just scheduled se
 - Goal details, including the topic backlog and schedule settings, are stored in the goal entry's metadata.
 - Older goal records may contain manually entered status, progress percentage, and milestones. The form no longer exposes these fields; edits preserve any stored values. The Goals page uses session-based progress.
 - Individual sessions are stored separately and keep their own date, status, title, notes, and metadata.
+- Existing Supabase projects must apply the latest `supabase-atomic-backup-restore.sql` to enable the atomic plan-status transition used for pausing, resuming, and completing plans.
 - The backlog is a manual list; it does not import, synchronize, or create tasks in the todo list.
 - The current feature does not automatically build spaced-repetition schedules, calculate streaks, recommend topics, or reschedule missed sessions.

@@ -13,6 +13,7 @@ import {
   updatePlanSession,
   updatePlanSessionStatus,
 } from "@/lib/plans";
+import { getPlanStatus, isPlanStatusReadOnly } from "@/lib/planStatus";
 import { computeTimeSummary } from "@/lib/timeUtils";
 import type { Entry } from "@/types/entry";
 import type { PlanEffortLevel, PlanMetrics, PlanSession, PlanSessionStatus, PlanWithSessions } from "@/types/plan";
@@ -50,6 +51,13 @@ function getPlanDateRange(entry: Entry) {
 }
 
 function getPlanDueCopy(entry: Entry, nextSession: PlanSession | null) {
+  const planStatus = getPlanStatus(entry.metadata);
+  if (planStatus === "paused") {
+    return { tone: "neutral", label: "Paused", detail: "Sessions are on hold" };
+  }
+  if (planStatus === "completed") {
+    return { tone: "neutral", label: "Completed", detail: "Remaining sessions skipped" };
+  }
   const dueDate = nextSession?.session_date ?? null;
   const summary = computeTimeSummary(entry.entry_date, dueDate);
   if (!dueDate) return { tone: "neutral", label: "No upcoming session", detail: "No schedule" };
@@ -331,6 +339,7 @@ export default function Plans() {
           {planSummaries.map(({ entry, sessions, metrics }) => {
             const expanded = expandedPlanIds.has(entry.id);
             const due = getPlanDueCopy(entry, metrics.nextSession);
+            const planStatus = getPlanStatus(entry.metadata);
             const dateRange = getPlanDateRange(entry);
             const scheduledWeekdays = getScheduledWeekdayLabels(entry.metadata.schedule_config);
 
@@ -416,6 +425,14 @@ export default function Plans() {
                         Array.isArray(entry.metadata.topics)
                           ? entry.metadata.topics.filter((topic): topic is string => typeof topic === "string")
                           : []
+                      }
+                      readOnly={isPlanStatusReadOnly(planStatus)}
+                      readOnlyMessage={
+                        planStatus === "paused"
+                          ? "Session actions are disabled while this plan is paused."
+                          : planStatus === "completed"
+                            ? "This plan is completed; session history is read-only."
+                            : undefined
                       }
                       updatingId={updatingId}
                       onMarkDone={(session, effortLevel) => void handleSetStatus(session, "completed", effortLevel)}

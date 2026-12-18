@@ -1,7 +1,14 @@
 import { supabase } from "@/lib/supabase";
 import { isPlanEntry } from "@/lib/entryClassification";
 import type { Entry } from "@/types/entry";
-import type { NewPlanSession, PlanEffortLevel, PlanSession, PlanSessionStatus, PlanWithSessions } from "@/types/plan";
+import type {
+  NewPlanSession,
+  PlanEffortLevel,
+  PlanSession,
+  PlanSessionStatus,
+  PlanStatus,
+  PlanWithSessions,
+} from "@/types/plan";
 
 const planSessionSelect = `
   id,
@@ -52,19 +59,62 @@ function getTodayStartIso() {
 
 async function markOverdueScheduledSessionsMissed(entryId?: string): Promise<void> {
   const nowIso = new Date().toISOString();
-  let query = supabase
+  let entriesQuery = supabase.from("entries").select("id, metadata");
+  if (entryId) entriesQuery = entriesQuery.eq("id", entryId);
+  const { data: entries, error: entriesError } = await entriesQuery;
+  if (entriesError) throw entriesError;
+
+  const pausedEntryIds = new Set(
+    (entries ?? [])
+      .filter((entry) => {
+        const metadata = entry.metadata;
+        return (
+          typeof metadata === "object" &&
+          metadata !== null &&
+          !Array.isArray(metadata) &&
+          (metadata as Record<string, unknown>).plan_status === "paused"
+        );
+      })
+      .map((entry) => entry.id)
+  );
+
+  let overdueQuery = supabase
     .from("plan_sessions")
-    .update({ status: "missed", updated_at: nowIso })
+    .select("id, entry_id")
     .eq("status", "scheduled")
     .lt("session_date", getTodayStartIso());
 
-  if (entryId) query = query.eq("entry_id", entryId);
+  if (entryId) overdueQuery = overdueQuery.eq("entry_id", entryId);
+  const { data: overdueSessions, error: overdueError } = await overdueQuery;
+  if (overdueError) throw overdueError;
 
-  const { data, error } = await query.select("entry_id");
+  const overdueSessionIds = (overdueSessions ?? [])
+    .filter((session) => !pausedEntryIds.has(session.entry_id))
+    .map((session) => session.id);
+  if (overdueSessionIds.length === 0) return;
+
+  const { data, error } = await supabase
+    .from("plan_sessions")
+    .update({ status: "missed", updated_at: nowIso })
+    .in("id", overdueSessionIds)
+    .select("entry_id");
   if (error) throw error;
 
   const affectedEntryIds = [...new Set((data ?? []).map((session) => session.entry_id))];
   await Promise.all(affectedEntryIds.map((affectedEntryId) => refreshPlanNextDueDate(affectedEntryId, nowIso)));
+}
+
+export async function updatePlanStatus(
+  entryId: string,
+  status: PlanStatus,
+  resumeShiftDays = 0
+): Promise<void> {
+  const { error } = await supabase.rpc("update_plan_status", {
+    p_entry_id: entryId,
+    p_status: status,
+    p_resume_shift_days: resumeShiftDays,
+  });
+  if (error) throw error;
 }
 
 export async function getPlanSessions(entryId: string): Promise<PlanSession[]> {

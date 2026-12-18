@@ -466,6 +466,7 @@ function getReadingStatusChipClass(status: string) {
 
 function getDashboardEntryDueDate(entry: Entry, planSessionsByEntryId: Map<string, PlanSession[]>) {
   if (isPlanEntry(entry)) {
+    if (entry.metadata.plan_status === "paused" || entry.metadata.plan_status === "completed") return null;
     return getNextScheduledPlanSession(planSessionsByEntryId.get(entry.id) ?? [])?.session_date ?? null;
   }
   return entry.next_due_date ?? null;
@@ -507,6 +508,22 @@ function isPlanSessionActionable(session: PlanSession) {
 
 function getDueCopy(entry: Entry) {
   const summary = computeTimeSummary(entry.entry_date, entry.next_due_date);
+  if (isPlanEntry(entry) && entry.metadata.plan_status === "paused") {
+    return {
+      tone: "neutral",
+      label: "Plan paused",
+      detail: "Sessions are on hold",
+      summary,
+    };
+  }
+  if (isPlanEntry(entry) && entry.metadata.plan_status === "completed") {
+    return {
+      tone: "neutral",
+      label: "Plan completed",
+      detail: "Remaining sessions skipped",
+      summary,
+    };
+  }
   if (isEntryPaused(entry.metadata)) {
     return {
       tone: "neutral",
@@ -637,7 +654,12 @@ function CompactDashboardListItem({
   const planLastDoneDate = isPlan ? getLatestCompletedPlanSessionDate(planSessions) : null;
   const dueEntry = isPlan ? { ...entry, next_due_date: planSession?.session_date ?? null } : entry;
   const due = getDueCopy(dueEntry);
-  const canActOnPlanSession = Boolean(planSession && isPlanSessionActionable(planSession));
+  const canActOnPlanSession = Boolean(
+    planSession &&
+      entry.metadata.plan_status !== "paused" &&
+      entry.metadata.plan_status !== "completed" &&
+      isPlanSessionActionable(planSession)
+  );
   const completedCount = getNumberMetadata(entry, "completed_count");
   const goalMetrics = isPlan ? getPlanMetrics(planSessions) : null;
   const durationDate = isSubscription
@@ -1684,7 +1706,11 @@ export default function Dashboard({ searchQuery = "" }: DashboardProps) {
       if (session.status === "scheduled") {
         if (!isDateWithinCurrentWeek(session.session_date, currentWeekWindow)) return;
         const entry = entriesById.get(session.entry_id);
-        if (!entry) return;
+        if (
+          !entry ||
+          entry.metadata.plan_status === "paused" ||
+          entry.metadata.plan_status === "completed"
+        ) return;
 
         activities.push({
           entryId: session.entry_id,
@@ -1786,6 +1812,14 @@ export default function Dashboard({ searchQuery = "" }: DashboardProps) {
         return;
       }
       const planSession = getNextScheduledPlanSession(planSessionsByEntryId.get(entry.id) ?? []);
+      if (isPlanEntry(entry) && entry.metadata.plan_status === "paused") {
+        paused.push(entry);
+        return;
+      }
+      if (isPlanEntry(entry) && entry.metadata.plan_status === "completed") {
+        unscheduled.push(entry);
+        return;
+      }
       const dueDate = isPlanEntry(entry) ? planSession?.session_date ?? null : entry.next_due_date;
       const summary = computeTimeSummary(entry.entry_date, dueDate);
       if (isReadingEntry(entry)) {

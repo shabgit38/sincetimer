@@ -1,5 +1,5 @@
 import { format, isBefore, startOfDay } from "date-fns";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Info, Pencil, Save as SaveIcon, Trash2, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,8 @@ type PlanCalendarProps = {
   sessions: PlanSession[];
   planTitle: string;
   topics: string[];
+  readOnly?: boolean;
+  readOnlyMessage?: string;
   updatingId: string | null;
   onMarkDone: (session: PlanSession, effortLevel: PlanEffortLevel) => void;
   onMarkMissed: (session: PlanSession) => void;
@@ -35,6 +37,8 @@ export default function PlanCalendar({
   sessions,
   planTitle,
   topics,
+  readOnly = false,
+  readOnlyMessage,
   updatingId,
   onMarkDone,
   onMarkMissed,
@@ -47,12 +51,6 @@ export default function PlanCalendar({
   const [editStatus, setEditStatus] = useState<PlanSessionStatus>("scheduled");
   const [editNotes, setEditNotes] = useState("");
 
-  useEffect(() => {
-    if (!editingId) return;
-    const session = sessions.find((item) => item.id === editingId);
-    if (!session) setEditingId(null);
-  }, [editingId, sessions]);
-
   const startEditing = (session: PlanSession) => {
     setEditingId(session.id);
     setEditDate(toDateInputValue(session.session_date));
@@ -63,7 +61,7 @@ export default function PlanCalendar({
   return (
     <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
       {visibleSessions.map((session) => {
-        const isEditing = editingId === session.id;
+        const isEditing = !readOnly && editingId === session.id;
         const selectedTopic = typeof session.metadata.topic === "string" ? session.metadata.topic : "";
         const isPastSession = isBefore(
           startOfDay(new Date(session.session_date)),
@@ -143,35 +141,44 @@ export default function PlanCalendar({
               </div>
             ) : (
               <div className="mt-2">
-                <select
-                  id={`session-topic-${session.id}`}
-                  aria-label={`Select topic for ${session.title}`}
-                  className="mb-2 h-8 w-full rounded-lg border border-stone-300 bg-white px-2 text-xs text-stone-700 dark:border-white/10 dark:bg-stone-900 dark:text-stone-100"
-                  value={selectedTopic}
-                  disabled={updatingId === session.id || isPastSession}
-                  title={isPastSession ? "Past sessions are locked" : undefined}
-                  onChange={(event) => {
-                    const topic = event.target.value;
-                    const metadata = { ...session.metadata };
-                    if (topic) metadata.topic = topic;
-                    else delete metadata.topic;
-                    onUpdateSession(session, {
-                      title: topic ? `${planTitle}: ${topic}` : planTitle,
-                      metadata,
-                    });
-                  }}
-                >
-                  <option value="">Select topic</option>
-                  {topics.map((topic) => (
-                    <option key={topic} value={topic}>{topic}</option>
-                  ))}
-                </select>
+                {readOnly ? (
+                  <p className="mb-2 text-xs text-stone-600 dark:text-stone-300">
+                    Topic: {selectedTopic || "Not assigned"}
+                  </p>
+                ) : (
+                  <select
+                    id={`session-topic-${session.id}`}
+                    aria-label={`Select topic for ${session.title}`}
+                    className="mb-2 h-8 w-full rounded-lg border border-stone-300 bg-white px-2 text-xs text-stone-700 dark:border-white/10 dark:bg-stone-900 dark:text-stone-100"
+                    value={selectedTopic}
+                    disabled={updatingId === session.id || isPastSession}
+                    title={isPastSession ? "Past sessions are locked" : undefined}
+                    onChange={(event) => {
+                      const topic = event.target.value;
+                      const metadata = { ...session.metadata };
+                      if (topic) metadata.topic = topic;
+                      else delete metadata.topic;
+                      onUpdateSession(session, {
+                        title: topic ? `${planTitle}: ${topic}` : planTitle,
+                        metadata,
+                      });
+                    }}
+                  >
+                    <option value="">Select topic</option>
+                    {topics.map((topic) => (
+                      <option key={topic} value={topic}>{topic}</option>
+                    ))}
+                  </select>
+                )}
                 {session.notes?.trim() ? (
                   <p className="mb-2 whitespace-pre-wrap break-words text-xs leading-relaxed text-stone-600 dark:text-stone-300">
                     {session.notes}
                   </p>
                 ) : null}
-                <div className="flex flex-wrap items-center gap-1.5">
+                {readOnly ? (
+                  <p className="text-xs text-stone-500 dark:text-stone-400">{readOnlyMessage}</p>
+                ) : (
+                  <div className="flex flex-wrap items-center gap-1.5">
                   <select
                     className="h-8 cursor-pointer rounded-lg border border-stone-300 bg-white px-2 py-0 text-xs text-stone-700 outline-none transition hover:border-stone-400 focus:border-stone-500 focus:ring-2 focus:ring-stone-200 disabled:cursor-wait disabled:opacity-70 dark:border-white/20 dark:bg-stone-900 dark:text-stone-100 dark:hover:border-white/35 dark:focus:border-stone-300 dark:focus:ring-white/10"
                     value=""
@@ -224,7 +231,8 @@ export default function PlanCalendar({
                   >
                     <Trash2 className="h-[18px] w-[18px] stroke-[2.4]" />
                   </Button>
-                </div>
+                  </div>
+                )}
               </div>
             )}
           </div>

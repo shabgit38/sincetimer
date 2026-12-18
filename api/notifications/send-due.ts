@@ -346,6 +346,10 @@ export default async function handler(request: VercelRequest, response: VercelRe
           skipped += 1;
           continue;
         }
+        if (entry.metadata?.plan_status === 'paused' || entry.metadata?.plan_status === 'completed') {
+          skipped += 1;
+          continue;
+        }
         if (typeof entry.metadata?.paused_at === 'string') {
           skipped += 1;
           continue;

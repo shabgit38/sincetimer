@@ -66,7 +66,7 @@ Add `/reading` as a dedicated page from the header.
 Initial page layout:
 
 - Quick add form for title, URL, topic, status, priority, and notes.
-- Pending and in-progress reading items grouped by topic.
+- Pending and in-progress reading items show their topic on each item; they are not grouped by topic.
 - Done/completed items available in a separate section.
 - Actions per item:
   - Open link

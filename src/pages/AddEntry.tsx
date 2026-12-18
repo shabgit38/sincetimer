@@ -16,7 +16,8 @@ import {
 } from "@/lib/db";
 import { generatePlanSessions } from "@/lib/planScheduler";
 import { getNextRecurrenceDate, type RecurrenceConfig } from "@/lib/recurrence";
-import { replacePlanSessions, replaceScheduledPlanSessions } from "@/lib/plans";
+import { replacePlanSessions, replaceScheduledPlanSessions, updatePlanStatus } from "@/lib/plans";
+import { getPlanPauseShiftDays, getPlanStatus } from "@/lib/planStatus";
 import { isPlanAreaCategory } from "@/lib/entryClassification";
 import {
   getBillingCycle,
@@ -405,11 +406,7 @@ export default function AddEntry() {
               ? String(entry.metadata.session_duration_minutes)
               : "30"
           );
-          setPlanStatus(
-            entry.metadata.plan_status === "paused" || entry.metadata.plan_status === "completed"
-              ? entry.metadata.plan_status
-              : "active"
-          );
+          setPlanStatus(getPlanStatus(entry.metadata));
           setPlanTopics(
             Array.isArray(entry.metadata.topics)
               ? entry.metadata.topics.filter((topic) => typeof topic === "string").join("\n\n")
@@ -682,6 +679,17 @@ export default function AddEntry() {
       }))
       .filter((item) => item.text);
     const existingEntry = isEditing && entryId ? entries.find((entry) => entry.id === entryId) : null;
+    const storedPlanStatus = getPlanStatus(existingEntry?.metadata ?? {});
+    let planPauseShiftDays = 0;
+    try {
+      if (isPlan && storedPlanStatus === "paused" && planStatus === "active") {
+        planPauseShiftDays = getPlanPauseShiftDays(existingEntry?.metadata.plan_paused_at);
+      }
+    } catch (pauseDateError) {
+      setError(pauseDateError instanceof Error ? pauseDateError.message : "The plan pause date is invalid.");
+      return;
+    }
+    const reactivatingCompletedPlan = isPlan && storedPlanStatus === "completed" && planStatus === "active";
     const existingEntryIsSubscription = existingEntry ? normalizeCategory(existingEntry.category) === "subscription" : false;
     const shouldPreserveSubscriptionStartDate = Boolean(isSubscription && existingEntryIsSubscription && existingEntry);
     const entryDateIso = shouldPreserveSubscriptionStartDate
@@ -779,7 +787,8 @@ export default function AddEntry() {
             : null,
         list_items: isList ? normalizedListItems : null,
         list_track_prices: isList ? listTrackPrices : null,
-        plan_status: isPlan ? planStatus : null,
+        plan_status: isPlan ? storedPlanStatus : null,
+        plan_paused_at: isPlan ? existingEntry?.metadata.plan_paused_at ?? null : null,
         start_date: isPlan ? entryDate : null,
         end_date: isPlan ? planEndDate : null,
         frequency_per_week: null,
@@ -822,6 +831,10 @@ export default function AddEntry() {
         savedEntryId = await insertEntry(payload);
       }
 
+      if (isPlan && savedEntryId && reactivatingCompletedPlan) {
+        await updatePlanStatus(savedEntryId, planStatus);
+      }
+
       if (isPlan && savedEntryId) {
         const shouldRegeneratePlanSessions =
           !isEditing ||
@@ -852,12 +865,16 @@ export default function AddEntry() {
             next_due_date: sessions[0]?.session_date ?? entryDateIso,
           });
         }
+
+        if (!reactivatingCompletedPlan) {
+          await updatePlanStatus(savedEntryId, planStatus, planPauseShiftDays);
+        }
       }
       setEntries(await getAllEntries());
       navigate(returnPath);
     } catch (saveError) {
       console.error(saveError);
-      setError("Unable to save entry. Please try again.");
+      setError(saveError instanceof Error ? saveError.message : "Unable to save entry. Please try again.");
     } finally {
       setSaving(false);
     }
@@ -1321,6 +1338,9 @@ export default function AddEntry() {
                     min="1"
                     step="1"
                   />
+                  <p className="text-xs text-stone-500 dark:text-stone-400">
+                    Informational only; this does not change the duration of generated sessions.
+                  </p>
                 </div>
                 <div className="grid min-w-0 content-start gap-2">
                   <label className="text-sm font-medium text-stone-700 dark:text-stone-200" htmlFor="planStatus">
@@ -1337,7 +1357,11 @@ export default function AddEntry() {
                     <option value="completed">Completed</option>
                   </select>
                   <p className="text-xs text-stone-500 dark:text-stone-400">
-                    Separate from the optional manual goal progress below.
+                    {planStatus === "paused"
+                      ? "Sessions are held and their remaining dates shift forward when resumed."
+                      : planStatus === "completed"
+                        ? "Remaining scheduled sessions will be skipped; existing session history is kept."
+                        : "Active plans continue following their session schedule."}
                   </p>
                 </div>
                 <div className="grid min-w-0 gap-2">
@@ -1448,7 +1472,9 @@ export default function AddEntry() {
                 <div className="flex h-full items-center justify-between gap-3">
                   <div>
                     <p className="text-sm font-medium text-stone-700 dark:text-stone-200">Auto Renew</p>
-                    <p className="text-xs text-stone-500 dark:text-stone-400">Renews without manual action.</p>
+                    <p className="text-xs text-stone-500 dark:text-stone-400">
+                      Tracking only; SinceTimer does not renew subscriptions or make payments.
+                    </p>
                   </div>
                   <label className="relative inline-flex cursor-pointer items-center">
                     <input
@@ -1602,6 +1628,9 @@ export default function AddEntry() {
                   className={inputClass}
                   placeholder="Image URL or file reference"
                 />
+                <p className="text-xs text-stone-500 dark:text-stone-400">
+                  Stores a URL or reference only; it does not upload or store the image.
+                </p>
               </div>
             </div>
           ) : null}

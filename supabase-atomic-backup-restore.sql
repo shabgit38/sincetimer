@@ -246,5 +246,139 @@ revoke all on function public.restore_app_backup(text, jsonb, boolean) from publ
 revoke all on function public.restore_app_backup(text, jsonb, boolean) from anon;
 grant execute on function public.restore_app_backup(text, jsonb, boolean) to authenticated;
 
+create or replace function public.update_plan_status(
+  p_entry_id uuid,
+  p_status text,
+  p_resume_shift_days integer default 0
+)
+returns void
+language plpgsql
+security invoker
+set search_path = ''
+as $function$
+declare
+  v_user_id uuid := auth.uid();
+  v_metadata jsonb;
+  v_category text;
+  v_area text;
+  v_current_status text;
+  v_paused_at timestamptz;
+  v_end_date date;
+  v_next_due_date timestamptz;
+  v_now timestamptz := now();
+begin
+  if v_user_id is null then
+    raise exception using errcode = '28000', message = 'Authentication is required to change a plan status.';
+  end if;
+
+  if p_status is null or p_status not in ('active', 'paused', 'completed') then
+    raise exception using errcode = '22023', message = 'Plan status must be active, paused, or completed.';
+  end if;
+
+  if p_resume_shift_days is null or p_resume_shift_days < 0 then
+    raise exception using errcode = '22023', message = 'Resume shift days must be zero or greater.';
+  end if;
+
+  select metadata, category, area
+  into v_metadata, v_category, v_area
+  from public.entries
+  where id = p_entry_id and user_id = v_user_id
+  for update;
+
+  if not found then
+    raise exception using errcode = 'P0002', message = 'Plan entry was not found.';
+  end if;
+
+  if lower(btrim(v_area)) <> 'plan'
+    and lower(btrim(v_category)) not in ('plan', 'learning', 'habit', 'practice', 'goal') then
+    raise exception using errcode = '22023', message = 'Plan status can only be changed for a plan entry.';
+  end if;
+
+  v_metadata := coalesce(v_metadata, '{}'::jsonb);
+  v_current_status := case
+    when v_metadata ->> 'plan_status' in ('paused', 'completed') then v_metadata ->> 'plan_status'
+    else 'active'
+  end;
+
+  if p_status = 'active' then
+    if v_metadata ? 'plan_paused_at' and nullif(v_metadata ->> 'plan_paused_at', '') is not null then
+      v_paused_at := (v_metadata ->> 'plan_paused_at')::timestamptz;
+    end if;
+
+    update public.plan_sessions
+    set status = 'scheduled',
+        metadata = metadata - 'plan_status_skipped',
+        completed_at = null,
+        updated_at = v_now
+    where entry_id = p_entry_id
+      and user_id = v_user_id
+      and status = 'skipped'
+      and metadata ->> 'plan_status_skipped' = 'true';
+
+    if v_current_status = 'paused' and v_paused_at is not null and p_resume_shift_days > 0 then
+      update public.plan_sessions
+      set session_date = session_date + make_interval(days => p_resume_shift_days),
+          updated_at = v_now
+      where entry_id = p_entry_id
+        and user_id = v_user_id
+        and status = 'scheduled'
+        and session_date >= v_paused_at;
+
+      if nullif(v_metadata ->> 'end_date', '') is not null then
+        v_end_date := (v_metadata ->> 'end_date')::date + p_resume_shift_days;
+        v_metadata := jsonb_set(v_metadata, '{end_date}', to_jsonb(v_end_date::text), true);
+      end if;
+    end if;
+  elsif p_status = 'paused' then
+    if v_current_status <> 'paused' or nullif(v_metadata ->> 'plan_paused_at', '') is null then
+      v_metadata := jsonb_set(v_metadata, '{plan_paused_at}', to_jsonb(v_now), true);
+    end if;
+  elsif p_status = 'completed' then
+    update public.plan_sessions
+    set status = 'skipped',
+        metadata = coalesce(metadata, '{}'::jsonb) || '{"plan_status_skipped": true}'::jsonb,
+        completed_at = null,
+        updated_at = v_now
+    where entry_id = p_entry_id
+      and user_id = v_user_id
+      and status = 'scheduled';
+  end if;
+
+  v_metadata := jsonb_set(v_metadata, '{plan_status}', to_jsonb(p_status), true);
+  if p_status <> 'paused' then
+    v_metadata := v_metadata - 'plan_paused_at';
+  end if;
+
+  if p_status = 'active' then
+    select min(session_date)
+    into v_next_due_date
+    from public.plan_sessions
+    where entry_id = p_entry_id
+      and user_id = v_user_id
+      and status = 'scheduled'
+      and session_date >= date_trunc('day', v_now);
+
+    if v_next_due_date is null then
+      select min(session_date)
+      into v_next_due_date
+      from public.plan_sessions
+      where entry_id = p_entry_id
+        and user_id = v_user_id
+        and status = 'scheduled';
+    end if;
+  end if;
+
+  update public.entries
+  set metadata = v_metadata,
+      next_due_date = v_next_due_date,
+      updated_at = v_now
+  where id = p_entry_id and user_id = v_user_id;
+end;
+$function$;
+
+revoke all on function public.update_plan_status(uuid, text, integer) from public;
+revoke all on function public.update_plan_status(uuid, text, integer) from anon;
+grant execute on function public.update_plan_status(uuid, text, integer) to authenticated;
+
 notify pgrst, 'reload schema';
 commit;
