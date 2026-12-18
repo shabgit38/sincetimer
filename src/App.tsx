@@ -65,7 +65,7 @@ export default function App() {
           <h1 className="mt-2 text-2xl font-semibold text-stone-950">Connect Supabase</h1>
           <p className="mt-3 text-sm text-stone-600">
             Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` to a local `.env` file, then run
-            the SQL in `supabase-schema.sql` in your Supabase project.
+            the SQL in `supabase-schema.sql` and `supabase-atomic-backup-restore.sql` in your Supabase project.
           </p>
         </section>
       </main>

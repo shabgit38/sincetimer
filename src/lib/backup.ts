@@ -2,12 +2,20 @@ import * as XLSX from 'xlsx';
 
 import { supabase } from './supabase';
 
-const backupVersion = 1;
-const backupTables = ['entries', 'entry_logs', 'plan_sessions', 'areas', 'categories', 'settings'] as const;
+const backupVersion = 2;
+const legacyBackupVersion = 1;
+const plannerDefaultsTables = ['expense_planner_defaults', 'corpus_planner_defaults'] as const;
+const backupTables = [
+  'entries',
+  'entry_logs',
+  'plan_sessions',
+  'areas',
+  'categories',
+  'settings',
+  ...plannerDefaultsTables,
+] as const;
 
 type BackupTable = (typeof backupTables)[number];
-type IdTable = 'entries' | 'entry_logs' | 'plan_sessions';
-type OptionTable = 'areas' | 'categories';
 type JsonRecord = Record<string, unknown>;
 
 export type BackupFormat = 'json' | 'xlsx';
@@ -42,11 +50,13 @@ function emptyBackupData(): Record<BackupTable, JsonRecord[]> {
     areas: [],
     categories: [],
     settings: [],
+    expense_planner_defaults: [],
+    corpus_planner_defaults: [],
   };
 }
 
-function isBackupTable(value: string): value is BackupTable {
-  return backupTables.includes(value as BackupTable);
+function isPlannerDefaultsTable(table: BackupTable) {
+  return plannerDefaultsTables.some((plannerTable) => plannerTable === table);
 }
 
 function normalizeRecordForExport(record: JsonRecord) {
@@ -60,7 +70,7 @@ function normalizeRecordForExport(record: JsonRecord) {
 
 function normalizeRecordForImport(record: JsonRecord) {
   const next = { ...record };
-  ['metadata', 'subscription'].forEach((key) => {
+  ['metadata', 'subscription', 'expenses', 'planner'].forEach((key) => {
     const value = next[key];
     if (typeof value !== 'string' || !value.trim()) return;
     try {
@@ -88,17 +98,25 @@ function downloadBlob(blob: Blob, filename: string) {
   URL.revokeObjectURL(url);
 }
 
-function validateBackup(value: unknown): AppBackup {
+export function validateBackup(value: unknown): AppBackup {
   if (!value || typeof value !== 'object') throw new Error('Backup file is not valid.');
   const backup = value as Partial<AppBackup>;
-  if (backup.meta?.app !== 'sincetimer') throw new Error('This is not a sincetimer backup.');
-  if (backup.meta.version !== backupVersion) throw new Error('Unsupported backup version.');
+  const meta = backup.meta;
+  if (!meta || meta.app !== 'sincetimer') throw new Error('This is not a sincetimer backup.');
+  if (meta.version !== legacyBackupVersion && meta.version !== backupVersion) {
+    throw new Error('Unsupported backup version.');
+  }
   if (!backup.data || typeof backup.data !== 'object') throw new Error('Backup data is missing.');
 
   const data = emptyBackupData();
   backupTables.forEach((table) => {
     const rows = backup.data?.[table];
-    if (!Array.isArray(rows)) throw new Error(`Backup is missing ${table}.`);
+    if (!Array.isArray(rows)) {
+      if (meta.version === legacyBackupVersion && isPlannerDefaultsTable(table)) {
+        return;
+      }
+      throw new Error(`Backup is missing ${table}.`);
+    }
     data[table] = rows.map((row) => {
       if (!row || typeof row !== 'object' || Array.isArray(row)) {
         throw new Error(`Backup has an invalid row in ${table}.`);
@@ -107,8 +125,18 @@ function validateBackup(value: unknown): AppBackup {
     });
   });
 
+  const counts = Object.fromEntries(backupTables.map((table) => [table, data[table].length])) as Record<
+    BackupTable,
+    number
+  >;
+
   return {
-    meta: backup.meta as AppBackup['meta'],
+    meta: {
+      app: 'sincetimer',
+      version: meta.version,
+      exported_at: meta.exported_at,
+      counts,
+    },
     data,
   };
 }
@@ -178,83 +206,55 @@ export async function readBackupFile(file: File): Promise<AppBackup> {
   }
 
   const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+  const metaSheet = workbook.Sheets._meta;
+  if (!metaSheet) throw new Error('Excel backup is missing _meta.');
+  const metadataRows = XLSX.utils.sheet_to_json<{ key?: unknown; value?: unknown }>(metaSheet);
+  const metadata = new Map(
+    metadataRows
+      .filter((row) => typeof row.key === 'string')
+      .map((row) => [row.key as string, row.value])
+  );
+  const version = Number(metadata.get('version'));
+  if (metadata.get('app') !== 'sincetimer') throw new Error('This is not a sincetimer backup.');
+  if (version !== legacyBackupVersion && version !== backupVersion) {
+    throw new Error('Unsupported backup version.');
+  }
+
   const data = emptyBackupData();
   backupTables.forEach((table) => {
-    if (!workbook.SheetNames.includes(table)) throw new Error(`Excel backup is missing ${table}.`);
+    if (!workbook.SheetNames.includes(table)) {
+      if (version === legacyBackupVersion && isPlannerDefaultsTable(table)) {
+        return;
+      }
+      throw new Error(`Excel backup is missing ${table}.`);
+    }
     data[table] = XLSX.utils.sheet_to_json<JsonRecord>(workbook.Sheets[table], { defval: null });
   });
 
   return validateBackup({
     meta: {
       app: 'sincetimer',
-      version: backupVersion,
-      exported_at: new Date().toISOString(),
+      version,
+      exported_at: String(metadata.get('exported_at') ?? ''),
       counts: Object.fromEntries(backupTables.map((table) => [table, data[table].length])),
     },
     data,
   });
 }
 
-function withCurrentUser(rows: JsonRecord[], userId: string): JsonRecord[] {
-  return rows.map((row) => ({ ...row, user_id: userId }));
-}
-
-async function replaceCurrentData(userId: string) {
-  const tables: BackupTable[] = ['plan_sessions', 'entry_logs', 'settings', 'entries', 'areas', 'categories'];
-  for (const table of tables) {
-    const { error } = await supabase.from(table).delete().eq('user_id', userId);
-    if (error) throw error;
-  }
-}
-
-async function upsertById(table: IdTable, rows: JsonRecord[], userId: string) {
-  if (rows.length === 0) return;
-  const { error } = await supabase.from(table).upsert(withCurrentUser(rows, userId), { onConflict: 'id' });
-  if (error) throw error;
-}
-
-async function upsertOptions(table: OptionTable, rows: JsonRecord[], userId: string) {
-  if (rows.length === 0) return;
-  const { data: existing, error: existingError } = await supabase.from(table).select('id, name').eq('user_id', userId);
-  if (existingError) throw existingError;
-
-  const existingByName = new Map(
-    ((existing ?? []) as JsonRecord[]).map((row) => [String(row.name).toLocaleLowerCase(), String(row.id)])
-  );
-  const importRows = withCurrentUser(rows, userId).filter((row) => {
-    const matchingId = existingByName.get(String(row.name).toLocaleLowerCase());
-    return !matchingId || matchingId === row.id;
-  });
-
-  if (importRows.length === 0) return;
-  const { error } = await supabase.from(table).upsert(importRows, { onConflict: 'id' });
-  if (error) throw error;
-}
-
-async function upsertSettings(rows: JsonRecord[], userId: string) {
-  if (rows.length === 0) return;
-  const { error } = await supabase.from('settings').upsert(withCurrentUser(rows, userId), { onConflict: 'user_id,key' });
-  if (error) throw error;
-}
-
 export async function restoreBackup(backup: AppBackup, mode: RestoreMode): Promise<RestoreResult> {
-  const userId = await requireUserId();
+  await requireUserId();
   const validBackup = validateBackup(backup);
-  if (mode === 'replace') await replaceCurrentData(userId);
-
-  await upsertOptions('areas', validBackup.data.areas, userId);
-  await upsertOptions('categories', validBackup.data.categories, userId);
-  await upsertById('entries', validBackup.data.entries, userId);
-  await upsertById('entry_logs', validBackup.data.entry_logs, userId);
-  await upsertById('plan_sessions', validBackup.data.plan_sessions, userId);
-  await upsertSettings(validBackup.data.settings, userId);
+  const { error } = await supabase.rpc('restore_app_backup', {
+    p_mode: mode,
+    p_data: validBackup.data,
+    p_restore_planner_defaults: validBackup.meta.version >= backupVersion,
+  });
+  if (error) throw error;
 
   return { counts: validBackup.meta.counts };
 }
 
 export function getBackupSummary(backup: AppBackup) {
-  return backupTables
-    .filter(isBackupTable)
-    .map((table) => `${table}: ${backup.data[table].length}`)
-    .join(', ');
+  return backupTables.map((table) => `${table}: ${backup.data[table].length}`).join(', ');
 }

@@ -14,7 +14,9 @@ FinPlanner is a finance planning screen for goal-based projections. The first go
 - Expected annual return defaults to `10%`, inflation to `8%`, monthly expense to `INR 50,000`, and withdrawal rate to `4%`.
 - Corpus Planner inputs and yearly lumpsum overrides load from per-user Supabase defaults when available; otherwise, the built-in values are used.
 - **Set as default** saves all Corpus Planner inputs and yearly lumpsum overrides for the signed-in user.
+- JSON and Excel backups include saved Corpus Planner defaults and Expense Planner defaults. Replace restores from current backups update these defaults atomically with the rest of the backup; legacy version 1 backups leave planner defaults unchanged because they do not contain them.
 - Apply `supabase-corpus-planner-defaults.sql` once in Supabase to create the user-scoped defaults table and row-level access policies.
+- Existing Supabase projects must also apply `supabase-atomic-backup-restore.sql` once to enable transaction-safe restores. A fresh setup should run it after `supabase-schema.sql`.
 
 ## Calculator Inputs
 

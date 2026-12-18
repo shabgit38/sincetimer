@@ -124,7 +124,7 @@ export default function SettingsPage() {
     if (!file) return;
     if (
       restoreMode === 'replace' &&
-      !window.confirm('Replace your current app data with this backup? This removes your current entries, logs, plans, areas, categories, and settings first.')
+      !window.confirm('Replace the data included in this backup? The restore is all-or-nothing: if any part fails, no changes are committed.')
     ) {
       if (importInputRef.current) importInputRef.current.value = '';
       return;
@@ -162,7 +162,7 @@ export default function SettingsPage() {
           <div className="min-w-0 flex-1">
             <h3 className="text-lg font-semibold text-stone-900 dark:text-stone-50">Backup and restore</h3>
             <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
-              Download a portable backup or restore your entries, history, plans, areas, categories, and settings.
+              Download a portable backup or restore your entries, history, plans, finance-planner defaults, areas, categories, and settings.
             </p>
 
             <div className="mt-4 flex flex-wrap gap-2">
@@ -189,7 +189,7 @@ export default function SettingsPage() {
                 <option value="replace">Replace my current data</option>
               </select>
               <p className="text-xs text-stone-500 dark:text-stone-400">
-                Replace mode clears your current user data first. Device push notification registrations are not imported.
+                Replace mode only changes data included in the backup and commits everything together. Device push notification registrations are not imported.
               </p>
               <div>
                 <input
