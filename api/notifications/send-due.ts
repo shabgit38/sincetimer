@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import webpush from 'web-push';
+import { APP_NAME } from '../../src/lib/appName';
 
 type PushSubscriptionRecord = {
   id: string;
@@ -134,7 +135,7 @@ function getUtcDateKey(date: Date) {
   return date.toISOString().slice(0, 10);
 }
 
-function shouldSendReminder(entry: ReminderEntry, timezone: string, now = new Date()) {
+export function shouldSendReminder(entry: ReminderEntry, timezone: string, now = new Date()) {
   const reminderBeforeDays = getReminderBeforeDays(entry.metadata);
   const reminderDate = getReminderDate(entry.next_due_date, reminderBeforeDays);
   const reminderTime = getReminderTime(entry.reminder_time);
@@ -379,7 +380,7 @@ export default async function handler(request: VercelRequest, response: VercelRe
           await webpush.sendNotification(
             subscription.subscription,
             JSON.stringify({
-              title: 'GUIDR reminder',
+              title: `${APP_NAME} reminder`,
               body: `Time to log: ${entry.title}`,
               url: `/entry/${entry.id}`,
             })

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Bell, BellOff, Database, Download, Info, Upload } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { APP_NAME } from '@/lib/appName';
 import {
   createBackup,
   downloadExcelBackup,
@@ -109,7 +110,7 @@ export default function SettingsPage() {
       if (format === 'json') {
         downloadJsonBackup(backup);
       } else {
-        downloadExcelBackup(backup);
+        await downloadExcelBackup(backup);
       }
       setStatus(`Backup exported (${getBackupSummary(backup)}).`);
     } catch (exportError) {
@@ -280,7 +281,7 @@ export default function SettingsPage() {
           <Info className="mt-1 h-5 w-5 text-stone-500 dark:text-stone-400" />
           <div>
             <h3 className="text-lg font-semibold text-stone-900 dark:text-stone-50">Version</h3>
-            <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">GUIDR web 0.0.0</p>
+            <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">{APP_NAME} web {__APP_VERSION__}</p>
           </div>
         </div>
       </div>

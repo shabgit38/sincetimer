@@ -42,6 +42,8 @@ import {
 } from "@/lib/db";
 import { getAllPlanSessions, getPlanMetrics, updatePlanSessionStatus } from "@/lib/plans";
 import { isPlanEntry } from "@/lib/entryClassification";
+import { APP_NAME } from "@/lib/appName";
+import TaskCompletionControl from "@/components/dashboard/TaskCompletionControl";
 import { getHistoryRetentionWarnings } from "@/lib/historyRetention";
 import type { Entry, EntryOption, HistoryItem } from "@/types/entry";
 import type { PlanEffortLevel, PlanSession, PlanSessionStatus } from "@/types/plan";
@@ -779,21 +781,13 @@ function CompactDashboardListItem({
               {formatMoney(entry.price, entry.metadata.currency)}
             </span>
           ) : null}
-          {isCompletedTask ? (
-            <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-200">
-              {taskCompletedAt ? `Completed · ${taskCompletedAt}` : "Completed"}
-            </span>
-          ) : null}
           {isTask ? (
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-7 px-2 text-[11px]"
-              disabled={taskStatusSaving}
-              onClick={() => onSetTaskStatus(entry, isCompletedTask ? "active" : "completed")}
-            >
-              {isCompletedTask ? "Reopen" : "Complete"}
-            </Button>
+            <TaskCompletionControl
+              completed={isCompletedTask}
+              completedAt={taskCompletedAt}
+              saving={taskStatusSaving}
+              onToggle={() => onSetTaskStatus(entry, isCompletedTask ? "active" : "completed")}
+            />
           ) : null}
           {!isTask && !isPlan && (due.tone === "overdue" || due.tone === "today") ? (
             <Button
@@ -2047,7 +2041,7 @@ export default function Dashboard({ searchQuery = "" }: DashboardProps) {
             <p className="mt-2 text-sm text-stone-500 dark:text-stone-400">
               {searchQuery.trim()
                 ? "Try a different title, area, category, note, tag, or form field value."
-                : "Add the first memory you want GUIDR to keep for you."}
+                : `Add the first memory you want ${APP_NAME} to keep for you.`}
             </p>
             {searchQuery.trim() ? null : (
               <Link className="mt-4 inline-flex h-10 items-center rounded-lg bg-stone-950 px-4 text-sm font-medium text-white transition hover:bg-stone-800 dark:bg-stone-100 dark:text-stone-950 dark:hover:bg-white" to={getAddEntryPath(areaFilter, categoryFilter)}>

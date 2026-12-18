@@ -1,18 +1,20 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Menu, Moon, Search, Settings as SettingsIcon, Sun, X } from 'lucide-react';
 import { NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import type { Session } from '@supabase/supabase-js';
-import Dashboard from './pages/Dashboard';
-import AddEntry from './pages/AddEntry';
-import EntryDetail from './pages/EntryDetail';
 import Auth from './pages/Auth';
-import Plans from './pages/Plans';
-import Reading from './pages/Reading';
-import FinPlanner from './pages/FinPlanner';
-import SettingsPage from './pages/Settings';
+import { APP_NAME } from './lib/appName';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
 import { Button } from './components/ui/button';
 import QuoteRibbon from './components/QuoteRibbon';
+
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const AddEntry = lazy(() => import('./pages/AddEntry'));
+const EntryDetail = lazy(() => import('./pages/EntryDetail'));
+const Plans = lazy(() => import('./pages/Plans'));
+const Reading = lazy(() => import('./pages/Reading'));
+const FinPlanner = lazy(() => import('./pages/FinPlanner'));
+const SettingsPage = lazy(() => import('./pages/Settings'));
 
 export default function App() {
   const location = useLocation();
@@ -24,6 +26,10 @@ export default function App() {
   const [today, setToday] = useState(() => new Date());
   const [menuOpenLocationKey, setMenuOpenLocationKey] = useState<string | null>(null);
   const menuOpen = menuOpenLocationKey === location.key;
+
+  useEffect(() => {
+    document.title = APP_NAME;
+  }, []);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', darkMode);
@@ -95,7 +101,7 @@ export default function App() {
       <header className="sticky top-0 z-10 border-b border-stone-200 bg-white/90 backdrop-blur-xl dark:border-white/10 dark:bg-stone-950/90">
         <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-4">
           <div className="flex w-full items-center justify-between sm:w-auto sm:justify-start sm:gap-4">
-            <h1 className="text-2xl font-semibold tracking-tight text-stone-950 dark:text-stone-50">GUIDR</h1>
+            <h1 className="text-2xl font-semibold tracking-tight text-stone-950 dark:text-stone-50">{APP_NAME}</h1>
             {location.pathname === '/' ? (
               <div
                 className="flex items-center gap-2 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1.5 dark:border-amber-400/20 dark:bg-amber-400/10"
@@ -251,16 +257,24 @@ export default function App() {
       </header>
 
       <main className="mx-auto w-full max-w-[1520px] px-6 py-10 sm:px-8 lg:px-10">
-        <Routes>
-          <Route path="/" element={<Dashboard searchQuery={searchQuery} />} />
-          <Route path="/add" element={<AddEntry key={`${location.pathname}${location.search}`} />} />
-          <Route path="/edit/:id" element={<AddEntry key={`${location.pathname}${location.search}`} />} />
-          <Route path="/entry/:id" element={<EntryDetail />} />
-          <Route path="/goals" element={<Plans />} />
-          <Route path="/reading" element={<Reading />} />
-          <Route path="/finplanner" element={<FinPlanner />} />
-          <Route path="/settings" element={<SettingsPage />} />
-        </Routes>
+        <Suspense
+          fallback={
+            <div className="grid min-h-[50vh] place-items-center text-sm text-stone-500 dark:text-stone-400">
+              Loading page...
+            </div>
+          }
+        >
+          <Routes>
+            <Route path="/" element={<Dashboard searchQuery={searchQuery} />} />
+            <Route path="/add" element={<AddEntry key={`${location.pathname}${location.search}`} />} />
+            <Route path="/edit/:id" element={<AddEntry key={`${location.pathname}${location.search}`} />} />
+            <Route path="/entry/:id" element={<EntryDetail />} />
+            <Route path="/goals" element={<Plans />} />
+            <Route path="/reading" element={<Reading />} />
+            <Route path="/finplanner" element={<FinPlanner />} />
+            <Route path="/settings" element={<SettingsPage />} />
+          </Routes>
+        </Suspense>
       </main>
     </div>
   );

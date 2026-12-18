@@ -1,4 +1,4 @@
-import { addDays, addMonths, addWeeks, differenceInCalendarDays, isValid, parseISO } from "date-fns";
+import { addDays, addMonths, differenceInCalendarDays, isValid, parseISO } from "date-fns";
 
 export type RecurrenceMode = "days" | "months" | "weekdays" | "custom" | "dayOfMonth" | "date";
 
@@ -133,12 +133,4 @@ export function getRoutineRecurrenceConfig(
 
 export function toIsoDate(date: Date | null) {
   return date?.toISOString() ?? null;
-}
-
-export function addRoutineInterval(date: Date, intervalDays: number) {
-  return addDays(date, intervalDays);
-}
-
-export function addRoutineWeeks(date: Date, weeks: number) {
-  return addWeeks(date, weeks);
 }

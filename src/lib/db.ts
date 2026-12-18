@@ -220,14 +220,6 @@ async function renameOption(
   if (entriesError) throw entriesError;
 }
 
-export function getDefaultAreas() {
-  return defaultAreaNames;
-}
-
-export function getDefaultCategories() {
-  return defaultCategoryNames;
-}
-
 export async function getAreas(): Promise<EntryOption[]> {
   return getOptions('areas', defaultAreaNames);
 }

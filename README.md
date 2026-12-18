@@ -1,73 +1,56 @@
-# React + TypeScript + Vite
+# GUIDR
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+GUIDR is a lightweight personal tracker for tasks, recurring routines, goals and habits, reading, reminders, and planning tools. It is built with React, TypeScript, Vite, and Supabase.
 
-Currently, two official plugins are available:
+The package and backup format retain the internal identifier `sincetimer` for compatibility.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Local development
 
-## React Compiler
+Requirements: Node.js 22+ and npm.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```sh
+npm install
+npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+Create a `.env.local` file in the project root with the Supabase values:
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```dotenv
+VITE_SUPABASE_URL=https://YOUR_PROJECT.supabase.co
+VITE_SUPABASE_ANON_KEY=YOUR_SUPABASE_ANON_KEY
 ```
+
+For browser push notifications, also configure `VITE_VAPID_PUBLIC_KEY`.
+
+## Supabase setup
+
+Run the SQL files in the Supabase SQL Editor:
+
+1. `supabase-schema.sql`
+2. `supabase-expense-planner-defaults.sql` and `supabase-corpus-planner-defaults.sql`
+3. `supabase-web-push.sql` if enabling push notifications
+4. The latest `supabase-atomic-backup-restore.sql` for atomic backup restores and plan status transitions
+
+Do not commit Supabase service-role or VAPID private keys.
+
+## Tests and checks
+
+```sh
+npm test
+npm run lint
+npm run build
+```
+
+## Deployment
+
+The project is configured for Vercel. `vercel.json` provides the SPA rewrite and schedules the reminder endpoint. Configure these environment variables in Vercel:
+
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_ANON_KEY`
+- `SUPABASE_SERVICE_ROLE_KEY` (server-side only)
+- `VITE_VAPID_PUBLIC_KEY` (push notifications)
+- `VAPID_PRIVATE_KEY` (server-side only)
+- `VAPID_SUBJECT` (optional; defaults to `mailto:admin@example.com`)
+- `CRON_SECRET` (optional, but recommended to protect the scheduled endpoint)
+
+The public VAPID key is used by the browser; the service-role and private VAPID keys must remain server-side.

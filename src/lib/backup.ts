@@ -1,5 +1,3 @@
-import * as XLSX from 'xlsx';
-
 import { supabase } from './supabase';
 
 const backupVersion = 2;
@@ -174,7 +172,8 @@ export function downloadJsonBackup(backup: AppBackup) {
   downloadBlob(blob, getBackupFilename('json'));
 }
 
-export function downloadExcelBackup(backup: AppBackup) {
+export async function downloadExcelBackup(backup: AppBackup): Promise<void> {
+  const XLSX = await import('xlsx');
   const workbook = XLSX.utils.book_new();
   const summaryRows = [
     { key: 'app', value: backup.meta.app },
@@ -205,6 +204,7 @@ export async function readBackupFile(file: File): Promise<AppBackup> {
     throw new Error('Choose a .json or .xlsx backup file.');
   }
 
+  const XLSX = await import('xlsx');
   const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array' });
   const metaSheet = workbook.Sheets._meta;
   if (!metaSheet) throw new Error('Excel backup is missing _meta.');

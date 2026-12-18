@@ -1,6 +1,6 @@
 # Areas and Categories
 
-Areas and categories organize entries throughout SinceTimer. An area describes
+Areas and categories organize entries throughout GUIDR. An area describes
 where an entry belongs; a category describes what kind of entry it is and can
 enable category-specific fields and behavior.
 
@@ -58,7 +58,7 @@ form and its associated tracking:
   log.
 - Subscriptions created before the renewal-type field existed, or without a
   valid saved type, are treated as **Fixed renewal**.
-- The **Auto Renew** setting is tracking metadata; SinceTimer does not make
+- The **Auto Renew** setting is tracking metadata; GUIDR does not make
   payments or renew the service.
 
 For consistent behavior across all subscription screens, keep the category

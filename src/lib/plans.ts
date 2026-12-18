@@ -117,18 +117,6 @@ export async function updatePlanStatus(
   if (error) throw error;
 }
 
-export async function getPlanSessions(entryId: string): Promise<PlanSession[]> {
-  await markOverdueScheduledSessionsMissed(entryId);
-  const { data, error } = await supabase
-    .from("plan_sessions")
-    .select(planSessionSelect)
-    .eq("entry_id", entryId)
-    .order("session_date", { ascending: true });
-
-  if (error) throw error;
-  return (data ?? []) as PlanSession[];
-}
-
 export async function getAllPlanSessions(): Promise<PlanSession[]> {
   await markOverdueScheduledSessionsMissed();
   const { data, error } = await supabase
@@ -380,20 +368,6 @@ export async function deletePlanSession(session: Pick<PlanSession, "id" | "entry
   await refreshPlanNextDueDate(session.entry_id, nowIso);
 }
 
-export async function touchPlanNextDueDate(entryId: string): Promise<void> {
-  await refreshPlanNextDueDate(entryId, new Date().toISOString());
-}
-
-export function getLatestCompletedPlanSession(sessions: PlanSession[]): PlanSession | null {
-  return sessions
-    .filter((session) => session.status === "completed")
-    .sort((a, b) => {
-      const aTime = new Date(a.completed_at ?? a.session_date).getTime();
-      const bTime = new Date(b.completed_at ?? b.session_date).getTime();
-      return bTime - aTime;
-    })[0] ?? null;
-}
-
 export function getVisiblePlanSessions(sessions: PlanSession[], limit = 24): PlanSession[] {
   const sorted = [...sessions].sort(
     (a, b) => new Date(a.session_date).getTime() - new Date(b.session_date).getTime()
@@ -413,11 +387,6 @@ export function getVisiblePlanSessions(sessions: PlanSession[], limit = 24): Pla
   const historyCount = Math.min(7, anchorIndex);
   const start = Math.max(0, Math.min(anchorIndex - historyCount, sorted.length - limit));
   return sorted.slice(start, start + limit);
-}
-
-export function getPlanLastDoneLabel(sessions: PlanSession[]): string | null {
-  const latest = getLatestCompletedPlanSession(sessions);
-  return latest?.completed_at ?? latest?.session_date ?? null;
 }
 
 export function getPlanMetrics(sessions: PlanSession[]) {

@@ -213,7 +213,6 @@ export default function AddEntry() {
   const [completedLogId, setCompletedLogId] = useState<string | null>(null);
 
   const normalizedCategory = normalizeCategory(category);
-  const isGoal = normalizedCategory === "goal";
   const isRoutine = normalizedCategory === "routine";
   const isSubscription = normalizedCategory === "subscription";
   const isPurchase = normalizedCategory === "purchase";
@@ -226,42 +225,36 @@ export default function AddEntry() {
   const isRecurringList = isList;
   const hasRepeatInterval = isRoutine || isRecurringList || isHealthRecord;
   const hasCost = isPurchase || isSubscription;
-  const titleLabel = isGoal
-    ? "Goal Name"
-    : isSubscription
-      ? "Service Name"
-      : isReading
-        ? "Reading Title"
+  const titleLabel = isSubscription
+    ? "Service Name"
+    : isReading
+      ? "Reading Title"
       : isList
         ? "List Name"
-      : isHealthRecord
-        ? "Event Type"
-        : isPurchase
-          ? "Item Name"
-          : isPlan
-            ? "Goal Name"
-            : "Title";
-  const titlePlaceholder = isGoal
-    ? "e.g. Learn Spanish"
-    : isSubscription
-      ? "e.g. ChatGPT Plus"
-      : isReading
-        ? "e.g. We Live Like Royalty"
+        : isHealthRecord
+          ? "Event Type"
+          : isPurchase
+            ? "Item Name"
+            : isPlan
+              ? "Goal Name"
+              : "Title";
+  const titlePlaceholder = isSubscription
+    ? "e.g. ChatGPT Plus"
+    : isReading
+      ? "e.g. We Live Like Royalty"
       : isList
         ? "e.g. Weekend errands"
-      : isHealthRecord
-        ? "e.g. Blood test"
-        : isPurchase
-          ? "e.g. Washing machine"
-          : isPlan
-            ? "e.g. Learn React"
-            : "e.g. Replace air filter";
-  const entryDateLabel = isGoal
-    ? "Start Date"
-    : isRoutine
-      ? "Last Done Date"
-      : isReading
-        ? "Saved Date"
+        : isHealthRecord
+          ? "e.g. Blood test"
+          : isPurchase
+            ? "e.g. Washing machine"
+            : isPlan
+              ? "e.g. Learn React"
+              : "e.g. Replace air filter";
+  const entryDateLabel = isRoutine
+    ? "Last Done Date"
+    : isReading
+      ? "Saved Date"
       : isSubscription
         ? "Start Date"
         : isPurchase
@@ -271,13 +264,11 @@ export default function AddEntry() {
             : isPlan
               ? "Start Date"
               : "Entry Date";
-  const nextDueLabel = isGoal
-    ? "Target Date"
-    : isSubscription
-      ? subscriptionType === "refill" ? "Next Expected Refill" : "Renewal Date"
-      : isPurchase
-        ? "Warranty Ends"
-        : "Next Due Date";
+  const nextDueLabel = isSubscription
+    ? subscriptionType === "refill" ? "Next Expected Refill" : "Renewal Date"
+    : isPurchase
+      ? "Warranty Ends"
+      : "Next Due Date";
   const titleMissing = title.trim().length === 0;
   const areaMissing = area.length === 0;
   const categoryMissing = category.length === 0;
@@ -1049,71 +1040,22 @@ export default function AddEntry() {
                 />
               </div>
             ) : null}
-            {hasRepeatInterval && !isRoutine && !isRecurringList ? (
-              <>
-                {isRoutine ? (
-                  <div className="grid gap-2 md:col-span-2">
-                    <label className="text-sm font-medium text-stone-700 dark:text-stone-200" htmlFor="repeatUnit">
-                      Repeat Type
-                    </label>
-                    <select
-                      id="repeatUnit"
-                      value={repeatUnit}
-                      onChange={(event) => setRepeatUnit(event.target.value as RepeatUnit)}
-                      className={inputClass}
-                    >
-                      <option value="days">Repeat every days</option>
-                      <option value="weeks">Repeat every weeks</option>
-                      <option value="months">Repeat every months</option>
-                      <option value="date">Repeat on date</option>
-                    </select>
-                  </div>
-                ) : null}
-                {repeatUnit === "date" && isRoutine ? (
-                  <div className="grid gap-2 md:col-span-2">
-                    <label className="text-sm font-medium text-stone-700 dark:text-stone-200" htmlFor="nextDueDate">
-                      Next Due Date
-                    </label>
-                    <input
-                      id="nextDueDate"
-                      type="date"
-                      value={nextDueDate}
-                      onChange={(event) => setNextDueDate(event.target.value)}
-                      className={inputClass}
-                    />
-                  </div>
-                ) : (
-                  <div className="grid gap-2 md:col-span-2">
-                    <label className="text-sm font-medium text-stone-700 dark:text-stone-200" htmlFor="repeatIntervalDays">
-                      {isRoutine ? "Repeat Every" : "Repeat Interval"}
-                    </label>
-                    <input
-                      id="repeatIntervalDays"
-                      type="number"
-                      value={repeatIntervalDays}
-                      onChange={(event) => setRepeatIntervalDays(event.target.value)}
-                      className={inputClass}
-                      placeholder={isRoutine ? "e.g. 2" : "e.g. 180"}
-                      min="1"
-                      step="1"
-                    />
-                  </div>
-                )}
-                {isRoutine && repeatUnit !== "date" ? (
-                  <div className="grid gap-2 md:col-span-2">
-                    <label className="text-sm font-medium text-stone-700 dark:text-stone-200" htmlFor="routineNextDueDate">
-                      Next Due Date
-                    </label>
-                    <input
-                      id="routineNextDueDate"
-                      type="date"
-                      value={nextDueDate}
-                      className={inputClass}
-                      readOnly
-                    />
-                  </div>
-                ) : null}
-              </>
+            {isHealthRecord ? (
+              <div className="grid gap-2 md:col-span-2">
+                <label className="text-sm font-medium text-stone-700 dark:text-stone-200" htmlFor="repeatIntervalDays">
+                  Repeat Interval
+                </label>
+                <input
+                  id="repeatIntervalDays"
+                  type="number"
+                  value={repeatIntervalDays}
+                  onChange={(event) => setRepeatIntervalDays(event.target.value)}
+                  className={inputClass}
+                  placeholder="e.g. 180"
+                  min="1"
+                  step="1"
+                />
+              </div>
             ) : null}
             {!isPlan && !isReading && !isRoutine && !isRecurringList && !isHealthRecord ? (
               <div className="grid gap-2 md:col-span-3">
@@ -1473,7 +1415,7 @@ export default function AddEntry() {
                   <div>
                     <p className="text-sm font-medium text-stone-700 dark:text-stone-200">Auto Renew</p>
                     <p className="text-xs text-stone-500 dark:text-stone-400">
-                      Tracking only; SinceTimer does not renew subscriptions or make payments.
+                      Tracking only; GUIDR does not renew subscriptions or make payments.
                     </p>
                   </div>
                   <label className="relative inline-flex cursor-pointer items-center">
@@ -1733,7 +1675,7 @@ export default function AddEntry() {
             </div>
           </div>
 
-          {!isPlan && !isGoal ? (
+          {!isPlan ? (
             <textarea
               id="notes"
               value={notes}
