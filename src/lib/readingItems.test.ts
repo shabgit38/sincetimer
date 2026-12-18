@@ -6,6 +6,7 @@ import {
   getCustomReadingTypes,
   getReadingType,
   getVisibleReadingEntries,
+  groupReadingEntriesByType,
 } from "@/lib/readingItems";
 import type { Entry } from "@/types/entry";
 
@@ -93,5 +94,24 @@ describe("reading item migration helpers", () => {
     ];
 
     expect(getCustomReadingTypes(entries)).toEqual(["Newsletter", "Podcast"]);
+  });
+
+  it("groups items by type while retaining the input order within each type", () => {
+    const entries = [
+      createEntry({ reading_type: "article", reading_priority: 1 }),
+      createEntry({ reading_type: "book", reading_priority: 2 }),
+      createEntry({ reading_type: "article", reading_priority: 3 }),
+    ];
+    entries[0].id = "article-1";
+    entries[1].id = "book";
+    entries[2].id = "article-2";
+
+    expect(groupReadingEntriesByType(entries).map((group) => [
+      group.type,
+      group.entries.map((entry) => entry.id),
+    ])).toEqual([
+      ["article", ["article-1", "article-2"]],
+      ["book", ["book"]],
+    ]);
   });
 });

@@ -32,6 +32,40 @@ beforeEach(() => {
 });
 
 describe("Reading entry form", () => {
+  it("groups active and completed reading items by type", async () => {
+    const makeEntry = (id: string, type: string, status: string): Entry => ({
+      id,
+      user_id: "user-1",
+      title: id,
+      area: "Personal",
+      category: "Reading",
+      entry_date: "2026-01-01T00:00:00.000Z",
+      next_due_date: null,
+      repeat_interval_days: null,
+      metadata: { reading_type: type, reading_status: status },
+      price: null,
+      notes: null,
+      reminder_enabled: false,
+      reminder_time: null,
+      created_at: "2026-01-01T00:00:00.000Z",
+      updated_at: "2026-01-01T00:00:00.000Z",
+    });
+    vi.mocked(getAllEntries).mockResolvedValue([
+      makeEntry("article-in-progress", "article", "reading"),
+      makeEntry("book-to-read", "book", "to_read"),
+      makeEntry("article-completed", "article", "done"),
+    ]);
+
+    render(
+      <MemoryRouter>
+        <Reading />
+      </MemoryRouter>
+    );
+
+    expect(await screen.findAllByRole("heading", { name: /^Article/ })).toHaveLength(2);
+    expect(screen.getByRole("heading", { name: /^Book/ })).toBeInTheDocument();
+  });
+
   it("creates an individual item with a custom type, optional link, and topic", async () => {
     const user = userEvent.setup();
     render(

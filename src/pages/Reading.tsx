@@ -12,6 +12,7 @@ import {
   getCustomReadingTypes,
   getReadingType,
   getReadingTypeLabel,
+  groupReadingEntriesByType,
   getVisibleReadingEntries,
   isArchivedReadingGroup,
   type ReadingType,
@@ -527,8 +528,12 @@ export default function Reading() {
 
   const columns = useMemo(() => {
     return {
-      active: visibleEntries.filter((entry) => getReadingStatus(entry) !== "done").sort(compareReadingEntries),
-      done: visibleEntries.filter((entry) => getReadingStatus(entry) === "done").sort(compareReadingEntries),
+      active: groupReadingEntriesByType(
+        visibleEntries.filter((entry) => getReadingStatus(entry) !== "done").sort(compareReadingEntries)
+      ),
+      done: groupReadingEntriesByType(
+        visibleEntries.filter((entry) => getReadingStatus(entry) === "done").sort(compareReadingEntries)
+      ),
     };
   }, [visibleEntries]);
 
@@ -942,7 +947,7 @@ export default function Reading() {
             <div className="flex items-center gap-2 px-1">
               <h3 className="text-base font-semibold text-stone-950 dark:text-stone-50">Reading items</h3>
               <span className="rounded-full border border-stone-200 px-2.5 py-0.5 text-xs font-semibold text-stone-600 dark:border-white/10 dark:text-stone-300">
-                {columns.active.length}
+                {columns.active.reduce((count, group) => count + group.entries.length, 0)}
               </span>
             </div>
             {columns.active.length === 0 ? (
@@ -951,32 +956,44 @@ export default function Reading() {
               </div>
             ) : (
               <ul className="grid gap-3 rounded-2xl border border-[#ff8080] bg-white p-4 shadow-sm dark:border-[#ff8080] dark:bg-white/[0.04]">
-                {columns.active.map((entry) => (
-                  <li key={entry.id} className="space-y-3">
-                    <ReadingListItem
-                      entry={entry}
-                      onStatusChange={handleStatusChange}
-                      onToggleFavorite={handleToggleFavorite}
-                      onDelete={handleDelete}
-                      onStartEdit={startEditing}
-                      onSelectBook={handleSelectBook}
-                      onAddBook={handleAddBook}
-                      onRemoveBook={handleRemoveBook}
-                      onSplitBookList={handleSplitBookList}
-                      statusSaving={savingEntryId === entry.id}
-                      focused={focusedId === entry.id}
-                      itemRef={setItemRef(entry.id)}
-                    />
-                    {editingId === entry.id && editDraft ? (
-                      <ReadingEditForm
-                        draft={editDraft}
-                        customTypes={customReadingTypes}
-                        saving={savingEntryId === entry.id}
-                        onChange={setEditDraft}
-                        onCancel={cancelEditing}
-                        onSave={() => void handleSaveEdit(entry)}
-                      />
-                    ) : null}
+                {columns.active.map((group) => (
+                  <li key={group.type} className="space-y-2">
+                    <h4 className="text-sm font-semibold text-stone-700 dark:text-stone-200">
+                      {getReadingTypeLabel(group.type)}
+                      <span className="ml-2 text-xs font-normal text-stone-500 dark:text-stone-400">
+                        {group.entries.length}
+                      </span>
+                    </h4>
+                    <ul className="space-y-3">
+                      {group.entries.map((entry) => (
+                        <li key={entry.id} className="space-y-3">
+                          <ReadingListItem
+                            entry={entry}
+                            onStatusChange={handleStatusChange}
+                            onToggleFavorite={handleToggleFavorite}
+                            onDelete={handleDelete}
+                            onStartEdit={startEditing}
+                            onSelectBook={handleSelectBook}
+                            onAddBook={handleAddBook}
+                            onRemoveBook={handleRemoveBook}
+                            onSplitBookList={handleSplitBookList}
+                            statusSaving={savingEntryId === entry.id}
+                            focused={focusedId === entry.id}
+                            itemRef={setItemRef(entry.id)}
+                          />
+                          {editingId === entry.id && editDraft ? (
+                            <ReadingEditForm
+                              draft={editDraft}
+                              customTypes={customReadingTypes}
+                              saving={savingEntryId === entry.id}
+                              onChange={setEditDraft}
+                              onCancel={cancelEditing}
+                              onSave={() => void handleSaveEdit(entry)}
+                            />
+                          ) : null}
+                        </li>
+                      ))}
+                    </ul>
                   </li>
                 ))}
               </ul>
@@ -986,16 +1003,30 @@ export default function Reading() {
           <section className="order-3 rounded-2xl border border-emerald-300 bg-white p-4 shadow-sm dark:border-emerald-300/35 dark:bg-emerald-950/10 xl:col-span-2 xl:col-start-1 xl:row-start-2">
             <div className="mb-2 flex items-center gap-2">
               <h3 className="text-base font-semibold text-stone-950 dark:text-stone-50">Done</h3>
-              <span className="rounded-full border border-stone-200 px-2.5 py-0.5 text-xs font-semibold text-stone-600 dark:border-white/10 dark:text-stone-300">{columns.done.length}</span>
+              <span className="rounded-full border border-stone-200 px-2.5 py-0.5 text-xs font-semibold text-stone-600 dark:border-white/10 dark:text-stone-300">
+                {columns.done.reduce((count, group) => count + group.entries.length, 0)}
+              </span>
             </div>
             {columns.done.length === 0 ? (
               <p className="py-4 text-sm text-stone-500 dark:text-stone-400">No completed reading items.</p>
             ) : (
               <ul className="space-y-3">
-                {columns.done.map((entry) => (
-                  <li key={entry.id} className="space-y-3">
-                    <ReadingListItem entry={entry} onStatusChange={handleStatusChange} onToggleFavorite={handleToggleFavorite} onStartEdit={startEditing} onDelete={handleDelete} onSelectBook={handleSelectBook} onAddBook={handleAddBook} onRemoveBook={handleRemoveBook} onSplitBookList={handleSplitBookList} statusSaving={savingEntryId === entry.id} focused={focusedId === entry.id} itemRef={setItemRef(entry.id)} />
-                    {editingId === entry.id && editDraft ? <ReadingEditForm draft={editDraft} customTypes={customReadingTypes} saving={savingEntryId === entry.id} onChange={setEditDraft} onCancel={cancelEditing} onSave={() => void handleSaveEdit(entry)} /> : null}
+                {columns.done.map((group) => (
+                  <li key={group.type} className="space-y-2">
+                    <h4 className="text-sm font-semibold text-stone-700 dark:text-stone-200">
+                      {getReadingTypeLabel(group.type)}
+                      <span className="ml-2 text-xs font-normal text-stone-500 dark:text-stone-400">
+                        {group.entries.length}
+                      </span>
+                    </h4>
+                    <ul className="space-y-3">
+                      {group.entries.map((entry) => (
+                        <li key={entry.id} className="space-y-3">
+                          <ReadingListItem entry={entry} onStatusChange={handleStatusChange} onToggleFavorite={handleToggleFavorite} onStartEdit={startEditing} onDelete={handleDelete} onSelectBook={handleSelectBook} onAddBook={handleAddBook} onRemoveBook={handleRemoveBook} onSplitBookList={handleSplitBookList} statusSaving={savingEntryId === entry.id} focused={focusedId === entry.id} itemRef={setItemRef(entry.id)} />
+                          {editingId === entry.id && editDraft ? <ReadingEditForm draft={editDraft} customTypes={customReadingTypes} saving={savingEntryId === entry.id} onChange={setEditDraft} onCancel={cancelEditing} onSave={() => void handleSaveEdit(entry)} /> : null}
+                        </li>
+                      ))}
+                    </ul>
                   </li>
                 ))}
               </ul>

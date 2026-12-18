@@ -10,6 +10,11 @@ export const readingTypes = [
 
 export type ReadingType = string;
 
+export type ReadingTypeGroup = {
+  type: ReadingType;
+  entries: Entry[];
+};
+
 export function getReadingType(
   metadata: Record<string, unknown>,
   fallback: ReadingType = "other"
@@ -42,6 +47,23 @@ export function getCustomReadingTypes(entries: Entry[]) {
   });
 
   return [...typeNames.values()].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+}
+
+export function groupReadingEntriesByType(entries: Entry[]): ReadingTypeGroup[] {
+  const groups = new Map<string, ReadingTypeGroup>();
+
+  entries.forEach((entry) => {
+    const type = getReadingType(entry.metadata, getReadingBooks(entry).length > 0 ? "book" : "other");
+    const key = type.trim().toLocaleLowerCase();
+    const group = groups.get(key);
+    if (group) {
+      group.entries.push(entry);
+    } else {
+      groups.set(key, { type, entries: [entry] });
+    }
+  });
+
+  return [...groups.values()];
 }
 
 export function isArchivedReadingGroup(entry: Entry) {
