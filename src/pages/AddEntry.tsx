@@ -622,7 +622,7 @@ export default function AddEntry() {
     }
 
     let progressValue: number | null = null;
-    if (isGoal && goalProgress.trim()) {
+    if (isPlan && goalProgress.trim()) {
       const parsed = Number(goalProgress);
       if (!Number.isInteger(parsed) || parsed < 0 || parsed > 100) {
         setError("Progress must be a whole number between 0 and 100.");
@@ -784,9 +784,9 @@ export default function AddEntry() {
         repeat_unit: hasRepeatInterval && (repeatValue || repeatUnit === "date") ? repeatUnit : null,
         recurrence_config: routineRecurrence,
         reminder_before_days: isRoutine || isRecurringList || isSubscription ? reminderBeforeValue : null,
-        goal_status: isGoal ? goalStatus : null,
-        progress_percent: isGoal ? progressValue : null,
-        milestones: isGoal && goalMilestones.trim() ? goalMilestones.trim() : null,
+        goal_status: isPlan ? goalStatus : null,
+        progress_percent: isPlan ? progressValue : null,
+        milestones: isPlan && goalMilestones.trim() ? goalMilestones.trim() : null,
         billing_cycle: isSubscription ? billingCycle : null,
         subscription_type: isSubscription ? subscriptionType : null,
         auto_renew: isSubscription && subscriptionType === "fixed" ? autoRenew : null,
@@ -1351,7 +1351,7 @@ export default function AddEntry() {
                 </div>
                 <div className="grid min-w-0 content-start gap-2">
                   <label className="text-sm font-medium text-stone-700 dark:text-stone-200" htmlFor="planStatus">
-                    Status
+                    Plan Status
                   </label>
                   <select
                     id="planStatus"
@@ -1363,6 +1363,9 @@ export default function AddEntry() {
                     <option value="paused">Paused</option>
                     <option value="completed">Completed</option>
                   </select>
+                  <p className="text-xs text-stone-500 dark:text-stone-400">
+                    Separate from the optional manual goal progress below.
+                  </p>
                 </div>
                 <div className="grid min-w-0 gap-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1406,68 +1409,64 @@ export default function AddEntry() {
                   ) : null}
                 </div>
               </div>
+              <details
+                open={isGoal}
+                className="rounded-xl border border-stone-300 bg-white/70 p-4 dark:border-white/15 dark:bg-white/[0.03] md:col-span-2 xl:col-span-3"
+              >
+                <summary className="cursor-pointer text-sm font-medium text-stone-700 dark:text-stone-200">
+                  Manual goal progress and milestones
+                </summary>
+                <p className="mt-2 text-xs text-stone-500 dark:text-stone-400">
+                  These optional outcome details are independent of progress calculated from completed sessions.
+                </p>
+                <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                  <div className="grid content-start gap-2">
+                    <label className="text-sm font-medium text-stone-700 dark:text-stone-200" htmlFor="goalStatus">
+                      Manual goal status
+                    </label>
+                    <select
+                      id="goalStatus"
+                      value={goalStatus}
+                      onChange={(event) => setGoalStatus(event.target.value as GoalStatus)}
+                      className={inputClass}
+                    >
+                      <option value="not_started">Not started</option>
+                      <option value="in_progress">In progress</option>
+                      <option value="paused">Paused</option>
+                      <option value="completed">Completed</option>
+                    </select>
+                  </div>
+                  <div className="grid content-start gap-2">
+                    <label className="text-sm font-medium text-stone-700 dark:text-stone-200" htmlFor="goalProgress">
+                      Manual progress %
+                    </label>
+                    <input
+                      id="goalProgress"
+                      type="number"
+                      value={goalProgress}
+                      onChange={(event) => setGoalProgress(event.target.value)}
+                      className={inputClass}
+                      placeholder="0"
+                      min="0"
+                      max="100"
+                      step="1"
+                    />
+                  </div>
+                  <div className="grid gap-2 md:col-span-2 xl:col-span-1">
+                    <label className="text-sm font-medium text-stone-700 dark:text-stone-200" htmlFor="goalMilestones">
+                      Milestones
+                    </label>
+                    <textarea
+                      id="goalMilestones"
+                      value={goalMilestones}
+                      onChange={(event) => setGoalMilestones(event.target.value)}
+                      className={`min-h-[96px] ${textareaClass}`}
+                      placeholder="One milestone per line..."
+                    />
+                  </div>
+                </div>
+              </details>
               <div className="grid gap-2 md:col-span-3 xl:col-span-3">
-                <label className="text-sm font-medium text-stone-700 dark:text-stone-200" htmlFor="notes">
-                  Notes
-                </label>
-                <textarea
-                  id="notes"
-                  value={notes}
-                  onChange={(event) => setNotes(event.target.value)}
-                  className={`min-h-[96px] ${textareaClass}`}
-                  placeholder="Optional details..."
-                />
-              </div>
-            </div>
-          ) : null}
-
-          {isGoal ? (
-            <div className={`${sectionPanelClass} md:grid-cols-2 xl:grid-cols-4`}>
-              <div className="grid gap-2">
-                <label className="text-sm font-medium text-stone-700 dark:text-stone-200" htmlFor="goalStatus">
-                  Status
-                </label>
-                <select
-                  id="goalStatus"
-                  value={goalStatus}
-                  onChange={(event) => setGoalStatus(event.target.value as GoalStatus)}
-                  className={inputClass}
-                >
-                  <option value="not_started">Not started</option>
-                  <option value="in_progress">In progress</option>
-                  <option value="paused">Paused</option>
-                  <option value="completed">Completed</option>
-                </select>
-              </div>
-              <div className="grid gap-2">
-                <label className="text-sm font-medium text-stone-700 dark:text-stone-200" htmlFor="goalProgress">
-                  Progress %
-                </label>
-                <input
-                  id="goalProgress"
-                  type="number"
-                  value={goalProgress}
-                  onChange={(event) => setGoalProgress(event.target.value)}
-                  className={inputClass}
-                  placeholder="0"
-                  min="0"
-                  max="100"
-                  step="1"
-                />
-              </div>
-              <div className="grid gap-2 md:col-span-2 xl:col-span-1">
-                <label className="text-sm font-medium text-stone-700 dark:text-stone-200" htmlFor="goalMilestones">
-                  Milestones
-                </label>
-                <textarea
-                  id="goalMilestones"
-                  value={goalMilestones}
-                  onChange={(event) => setGoalMilestones(event.target.value)}
-                  className={`min-h-[96px] ${textareaClass}`}
-                  placeholder="One milestone per line..."
-                />
-              </div>
-              <div className="grid gap-2 md:col-span-2 xl:col-span-1">
                 <label className="text-sm font-medium text-stone-700 dark:text-stone-200" htmlFor="notes">
                   Notes
                 </label>
