@@ -29,7 +29,6 @@ Choose **Add Goal**, or use the edit icon on an existing goal. The form includes
   - A specific date
 - **Session minutes:** Store the planned duration for a session.
 - **Plan status:** Set the plan to Active, Paused, or Completed.
-- **Manual goal progress:** Optionally track a separate outcome status, percentage, and milestones. These values are independent of session-based progress and remain available when editing a plan.
 - **Topic backlog:** Collect ideas relevant to this goal. Separate topics with a blank line. For the goal titled **Just Read**, use **Import book-topic items** to import only Reading entries whose topic contains the whole word “book” or “books”, regardless of reading status. Each backlog item contains the reading title and, when present, its notes on the next line. Existing topics are kept. A single line break or comma remains part of the same topic. The backlog is not connected to the app's separate todo list.
 - **Notes:** Add optional details about the goal. Notes are entered once for either a goal or plan.
 
@@ -88,7 +87,7 @@ The denominator in **Done** includes every session status, not just scheduled se
 ## 7. Data and current limitations
 
 - Goal details, including the topic backlog and schedule settings, are stored in the goal entry's metadata.
-- Manual goal status, percentage, and milestones are stored separately from plan status and session metrics; editing a goal as a Learning, Practice, or Habit plan preserves them.
+- Older goal records may contain manually entered status, progress percentage, and milestones. The form no longer exposes these fields; edits preserve any stored values. The Goals page uses session-based progress.
 - Individual sessions are stored separately and keep their own date, status, title, notes, and metadata.
 - The backlog is a manual list; it does not import, synchronize, or create tasks in the todo list.
 - The current feature does not automatically build spaced-repetition schedules, calculate streaks, recommend topics, or reschedule missed sessions.

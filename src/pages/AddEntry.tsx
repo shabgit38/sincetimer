@@ -27,6 +27,7 @@ import {
 import { computeTimeSummary, formatYearMonthDayDuration } from "@/lib/timeUtils";
 import { createListItem, getListItems, sortListItems, type ListItem } from "@/lib/listItems";
 import { isTaskCategory } from "@/lib/taskStatus";
+import { getGoalTrackingMetadata } from "@/lib/goalTrackingMetadata";
 import {
   getBookTopicReadingEntries,
   mergeBookReadingItemsIntoTopics,
@@ -35,7 +36,6 @@ import type { Entry, EntryOption } from "@/types/entry";
 import type { PlanScheduleConfig, PlanScheduleMode, PlanStatus, PlanType } from "@/types/plan";
 
 type RepeatUnit = "days" | "weeks" | "months" | "weekdays" | "dayOfMonth" | "date";
-type GoalStatus = "not_started" | "in_progress" | "paused" | "completed";
 type BillingCycle = "weekly" | "monthly" | "quarterly" | "yearly" | "custom";
 type ReadingStatus = "to_read" | "reading" | "done";
 
@@ -173,9 +173,6 @@ export default function AddEntry() {
   const [routineWeekdays, setRoutineWeekdays] = useState<number[]>([]);
   const [routineDayOfMonth, setRoutineDayOfMonth] = useState("1");
   const [reminderBeforeDays, setReminderBeforeDays] = useState("");
-  const [goalStatus, setGoalStatus] = useState<GoalStatus>("not_started");
-  const [goalProgress, setGoalProgress] = useState("");
-  const [goalMilestones, setGoalMilestones] = useState("");
   const [billingCycle, setBillingCycle] = useState<BillingCycle>("monthly");
   const [subscriptionType, setSubscriptionType] = useState<"fixed" | "refill">("fixed");
   const [autoRenew, setAutoRenew] = useState(false);
@@ -367,19 +364,6 @@ export default function AddEntry() {
               ? String(entry.metadata.reminder_before_days)
               : ""
           );
-          setGoalStatus(
-            entry.metadata.goal_status === "in_progress" ||
-              entry.metadata.goal_status === "paused" ||
-              entry.metadata.goal_status === "completed"
-              ? entry.metadata.goal_status
-              : "not_started"
-          );
-          setGoalProgress(
-            typeof entry.metadata.progress_percent === "number"
-              ? String(entry.metadata.progress_percent)
-              : ""
-          );
-          setGoalMilestones(typeof entry.metadata.milestones === "string" ? entry.metadata.milestones : "");
           const storedSubscriptionType = getSubscriptionRenewalType(entry.metadata.subscription_type);
           const storedBillingCycle =
             entry.metadata.billing_cycle === "weekly" ||
@@ -621,16 +605,6 @@ export default function AddEntry() {
       reminderBeforeValue = parsed;
     }
 
-    let progressValue: number | null = null;
-    if (isPlan && goalProgress.trim()) {
-      const parsed = Number(goalProgress);
-      if (!Number.isInteger(parsed) || parsed < 0 || parsed > 100) {
-        setError("Progress must be a whole number between 0 and 100.");
-        return;
-      }
-      progressValue = parsed;
-    }
-
     let readingPriorityValue: number | null = null;
     if (isReading && readingPriority.trim()) {
       const parsed = Number(readingPriority);
@@ -770,6 +744,7 @@ export default function AddEntry() {
         ? storedTaskStatus
         : "active"
       : null;
+    const goalTrackingMetadata = getGoalTrackingMetadata(existingEntry?.metadata, isPlan);
 
     setSaving(true);
     const payload = {
@@ -784,9 +759,7 @@ export default function AddEntry() {
         repeat_unit: hasRepeatInterval && (repeatValue || repeatUnit === "date") ? repeatUnit : null,
         recurrence_config: routineRecurrence,
         reminder_before_days: isRoutine || isRecurringList || isSubscription ? reminderBeforeValue : null,
-        goal_status: isPlan ? goalStatus : null,
-        progress_percent: isPlan ? progressValue : null,
-        milestones: isPlan && goalMilestones.trim() ? goalMilestones.trim() : null,
+        ...goalTrackingMetadata,
         billing_cycle: isSubscription ? billingCycle : null,
         subscription_type: isSubscription ? subscriptionType : null,
         auto_renew: isSubscription && subscriptionType === "fixed" ? autoRenew : null,
@@ -1409,63 +1382,6 @@ export default function AddEntry() {
                   ) : null}
                 </div>
               </div>
-              <details
-                open={isGoal}
-                className="rounded-xl border border-stone-300 bg-white/70 p-4 dark:border-white/15 dark:bg-white/[0.03] md:col-span-2 xl:col-span-3"
-              >
-                <summary className="cursor-pointer text-sm font-medium text-stone-700 dark:text-stone-200">
-                  Manual goal progress and milestones
-                </summary>
-                <p className="mt-2 text-xs text-stone-500 dark:text-stone-400">
-                  These optional outcome details are independent of progress calculated from completed sessions.
-                </p>
-                <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                  <div className="grid content-start gap-2">
-                    <label className="text-sm font-medium text-stone-700 dark:text-stone-200" htmlFor="goalStatus">
-                      Manual goal status
-                    </label>
-                    <select
-                      id="goalStatus"
-                      value={goalStatus}
-                      onChange={(event) => setGoalStatus(event.target.value as GoalStatus)}
-                      className={inputClass}
-                    >
-                      <option value="not_started">Not started</option>
-                      <option value="in_progress">In progress</option>
-                      <option value="paused">Paused</option>
-                      <option value="completed">Completed</option>
-                    </select>
-                  </div>
-                  <div className="grid content-start gap-2">
-                    <label className="text-sm font-medium text-stone-700 dark:text-stone-200" htmlFor="goalProgress">
-                      Manual progress %
-                    </label>
-                    <input
-                      id="goalProgress"
-                      type="number"
-                      value={goalProgress}
-                      onChange={(event) => setGoalProgress(event.target.value)}
-                      className={inputClass}
-                      placeholder="0"
-                      min="0"
-                      max="100"
-                      step="1"
-                    />
-                  </div>
-                  <div className="grid gap-2 md:col-span-2 xl:col-span-1">
-                    <label className="text-sm font-medium text-stone-700 dark:text-stone-200" htmlFor="goalMilestones">
-                      Milestones
-                    </label>
-                    <textarea
-                      id="goalMilestones"
-                      value={goalMilestones}
-                      onChange={(event) => setGoalMilestones(event.target.value)}
-                      className={`min-h-[96px] ${textareaClass}`}
-                      placeholder="One milestone per line..."
-                    />
-                  </div>
-                </div>
-              </details>
               <div className="grid gap-2 md:col-span-3 xl:col-span-3">
                 <label className="text-sm font-medium text-stone-700 dark:text-stone-200" htmlFor="notes">
                   Notes
