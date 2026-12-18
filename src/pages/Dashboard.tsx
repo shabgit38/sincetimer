@@ -19,7 +19,12 @@ import {
 } from "@/lib/weeklyStatus";
 import { computeTimeSummary, formatYearMonthDayDuration } from "@/lib/timeUtils";
 import { isEntryPaused } from "@/lib/entryPause";
-import { getTaskStatus, isTaskEntry, type TaskStatus } from "@/lib/taskStatus";
+import {
+  getTaskCompletedAt,
+  getTaskStatus,
+  isTaskEntry,
+  type TaskStatus,
+} from "@/lib/taskStatus";
 import { getReadingBooks } from "@/lib/readingBooks";
 import {
   getAllEntries,
@@ -622,10 +627,10 @@ function CompactDashboardListItem({
   const isPlan = isPlanEntry(entry);
   const isTask = isTaskEntry(entry);
   const isCompletedTask = isTask && taskStatus === "completed";
+  const taskCompletedAtValue = getTaskCompletedAt(entry.metadata, latestSubscriptionLogDate);
   const taskCompletedAt =
-    isCompletedTask && typeof entry.metadata.task_completed_at === "string" &&
-    Number.isFinite(Date.parse(entry.metadata.task_completed_at))
-      ? formatCompletedDate(entry.metadata.task_completed_at)
+    isCompletedTask && taskCompletedAtValue && Number.isFinite(Date.parse(taskCompletedAtValue))
+      ? formatCompletedDate(taskCompletedAtValue)
       : null;
   const isFavorite = getBooleanMetadata(entry, "favorite");
   const planSession = isPlan ? getNextScheduledPlanSession(planSessions) : null;
@@ -728,7 +733,7 @@ function CompactDashboardListItem({
               </span>
             </div>
           ) : null}
-          {!isPlan && completedCount > 0 && !isPurchase && accent === "neutral" && latestCompletedDate ? (
+          {!isTask && !isPlan && completedCount > 0 && !isPurchase && accent === "neutral" && latestCompletedDate ? (
             <span className="rounded-full bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-200">
               Completed · {formatCompletedDate(latestCompletedDate)}
             </span>
@@ -910,7 +915,7 @@ function CompactDashboardList({
                 planSessionSavingIds.has(getNextScheduledPlanSession(planSessionsByEntryId.get(entry.id) ?? [])!.id)
             )}
             taskStatusSaving={taskStatusSavingIds.has(entry.id)}
-            taskStatus={getTaskStatus(entry.metadata)}
+            taskStatus={getTaskStatus(entry.metadata, latestSubscriptionLogDates[entry.id])}
             historyRetentionSaving={historyRetentionSavingIds.has(entry.id)}
             actionExpanded={expandedDoneIds.has(entry.id)}
             onToggleAction={() => onToggleDoneAction(entry.id)}
@@ -1776,7 +1781,7 @@ export default function Dashboard({ searchQuery = "" }: DashboardProps) {
     const completedTasks: Entry[] = [];
 
     filteredEntries.forEach((entry) => {
-      if (isTaskEntry(entry) && getTaskStatus(entry.metadata) === "completed") {
+      if (isTaskEntry(entry) && getTaskStatus(entry.metadata, latestSubscriptionLogDates[entry.id]) === "completed") {
         completedTasks.push(entry);
         return;
       }
@@ -1849,8 +1854,8 @@ export default function Dashboard({ searchQuery = "" }: DashboardProps) {
         title: "Completed tasks",
         description: "Tasks you have completed. Reopen one to return it to your active list.",
         entries: [...completedTasks].sort((a, b) => {
-          const aCompletedAt = Date.parse(String(a.metadata.task_completed_at ?? ""));
-          const bCompletedAt = Date.parse(String(b.metadata.task_completed_at ?? ""));
+          const aCompletedAt = Date.parse(getTaskCompletedAt(a.metadata, latestSubscriptionLogDates[a.id]) ?? "");
+          const bCompletedAt = Date.parse(getTaskCompletedAt(b.metadata, latestSubscriptionLogDates[b.id]) ?? "");
           const aSortDate = Number.isFinite(aCompletedAt) ? aCompletedAt : Number.NEGATIVE_INFINITY;
           const bSortDate = Number.isFinite(bCompletedAt) ? bCompletedAt : Number.NEGATIVE_INFINITY;
           return bSortDate - aSortDate;

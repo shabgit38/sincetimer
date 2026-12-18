@@ -228,6 +228,9 @@ export default async function handler(request: VercelRequest, response: VercelRe
       .in('user_id', userIds);
     if (retentionLogsError) throw retentionLogsError;
 
+    const loggedTaskEntryIds = new Set(
+      ((retentionLogs ?? []) as Array<{ entry_id: string }>).map((log) => log.entry_id)
+    );
     const retentionSettingsByUser = new Map(
       ((retentionSettings ?? []) as Array<{ user_id: string; value: number }>).map((setting) => [setting.user_id, setting.value])
     );
@@ -335,7 +338,11 @@ export default async function handler(request: VercelRequest, response: VercelRe
       }
 
       for (const entry of userEntries) {
-        if (entry.category.trim().toLocaleLowerCase() === 'task' && entry.metadata.task_status === 'completed') {
+        const isCompletedTask =
+          entry.category.trim().toLocaleLowerCase() === 'task' &&
+          (entry.metadata.task_status === 'completed' ||
+            (entry.metadata.task_status !== 'active' && loggedTaskEntryIds.has(entry.id)));
+        if (isCompletedTask) {
           skipped += 1;
           continue;
         }

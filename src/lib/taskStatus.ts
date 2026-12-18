@@ -10,8 +10,16 @@ export function isTaskEntry(entry: Pick<Entry, "category">) {
   return isTaskCategory(entry.category);
 }
 
-export function getTaskStatus(metadata: Record<string, unknown>): TaskStatus {
-  return metadata.task_status === "completed" ? "completed" : "active";
+export function getTaskStatus(metadata: Record<string, unknown>, latestHistoryDate?: string | null): TaskStatus {
+  if (metadata.task_status === "completed") return "completed";
+  if (metadata.task_status === "active") return "active";
+  return latestHistoryDate ? "completed" : "active";
+}
+
+export function getTaskCompletedAt(metadata: Record<string, unknown>, latestHistoryDate?: string | null) {
+  if (metadata.task_status === "active") return null;
+  if (typeof metadata.task_completed_at === "string") return metadata.task_completed_at;
+  return latestHistoryDate ?? null;
 }
 
 export function getTaskStatusMetadata(

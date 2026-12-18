@@ -570,7 +570,7 @@ export default function EntryDetail() {
   const tags = getTags(entry.metadata);
   const isFavorite = getBooleanMetadata(entry.metadata, "favorite");
   const isTask = isTaskEntry(entry);
-  const taskStatus = getTaskStatus(entry.metadata);
+  const taskStatus = getTaskStatus(entry.metadata, history[0]?.logged_date);
   const completedCount = getNumberMetadata(entry.metadata, "completed_count") ?? 0;
   const keepHistoryForever = entry.metadata.keep_history_forever === true;
 

@@ -26,7 +26,7 @@ import {
 } from "@/lib/subscriptions";
 import { computeTimeSummary, formatYearMonthDayDuration } from "@/lib/timeUtils";
 import { createListItem, getListItems, sortListItems, type ListItem } from "@/lib/listItems";
-import { getTaskStatus, isTaskCategory } from "@/lib/taskStatus";
+import { isTaskCategory } from "@/lib/taskStatus";
 import {
   getBookTopicReadingEntries,
   mergeBookReadingItemsIntoTopics,
@@ -761,9 +761,13 @@ export default function AddEntry() {
       typeof existingEntry?.metadata.task_completed_at === "string"
         ? existingEntry.metadata.task_completed_at
         : null;
+    const storedTaskStatus =
+      existingEntry?.metadata.task_status === "completed" || existingEntry?.metadata.task_status === "active"
+        ? existingEntry.metadata.task_status
+        : null;
     const taskStatus = isTaskCategory(category)
       ? existingEntry
-        ? getTaskStatus(existingEntry.metadata)
+        ? storedTaskStatus
         : "active"
       : null;
 
