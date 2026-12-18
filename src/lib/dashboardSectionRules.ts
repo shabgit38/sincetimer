@@ -1,4 +1,5 @@
 import { compareReadingEntries } from "@/lib/readingSort";
+import { getVisibleReadingEntries } from "@/lib/readingItems";
 import type { Entry } from "@/types/entry";
 
 import { compareDashboardAreaCategoryTitle } from "./dashboardSort";
@@ -6,7 +7,7 @@ import { compareDashboardAreaCategoryTitle } from "./dashboardSort";
 const READING_DASHBOARD_LIMIT = 5;
 
 export function selectDashboardReadingEntries(entries: Entry[]): Entry[] {
-  return entries
+  return getVisibleReadingEntries(entries)
     .filter((entry) => entry.metadata.reading_status !== "done")
     .sort(compareReadingEntries)
     .slice(0, READING_DASHBOARD_LIMIT);

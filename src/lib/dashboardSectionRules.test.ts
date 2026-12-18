@@ -45,6 +45,25 @@ describe("dashboard section rules", () => {
     ]);
   });
 
+  it("hides archived source lists while keeping their split reading items visible", () => {
+    const entries = [
+      makeEntry({
+        id: "archive",
+        title: "Original list",
+        category: "reading",
+        metadata: { reading_status: "reading", reading_archived: true },
+      }),
+      makeEntry({
+        id: "split-book",
+        title: "Book",
+        category: "reading",
+        metadata: { reading_status: "reading", reading_migration_source_group_id: "archive" },
+      }),
+    ];
+
+    expect(selectDashboardReadingEntries(entries).map((entry) => entry.id)).toEqual(["split-book"]);
+  });
+
   it("keeps Unscheduled ordered by latest log, then area/category/title", () => {
     const entries = [
       makeEntry({ id: "missing-log", area: "A", title: "Missing log" }),

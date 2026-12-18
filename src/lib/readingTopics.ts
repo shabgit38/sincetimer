@@ -19,6 +19,7 @@ export function getBookTopicReadingEntries(entries: ReadingEntryForImport[]): Re
     const readingTopic = entry.metadata.reading_topic;
     return (
       normalizeCategory(entry.category) === "reading" &&
+      entry.metadata.reading_archived !== true &&
       typeof readingTopic === "string" &&
       /\bbooks?\b/i.test(readingTopic)
     );

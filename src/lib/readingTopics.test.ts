@@ -13,6 +13,7 @@ describe("getBookTopicReadingEntries", () => {
       { title: "Completed", notes: "", category: "reading", metadata: { reading_topic: "BOOK reviews", reading_status: "done" } },
       { title: "Notebook", notes: "", category: "reading", metadata: { reading_topic: "Notebooking" } },
       { title: "Books", notes: "", category: "reading", metadata: { reading_topic: "Books to read", reading_status: "done" } },
+      { title: "Archived group", notes: "", category: "reading", metadata: { reading_topic: "Book archive", reading_archived: true } },
       { title: "Bookstore", notes: "", category: "reading", metadata: { reading_topic: "Bookstore" } },
       { title: "Wrong category", notes: "", category: "task", metadata: { reading_topic: "Book notes" } },
     ];

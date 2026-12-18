@@ -4,6 +4,7 @@ import { Plus, Save as SaveIcon, Trash2, X } from "lucide-react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
+import ReadingTypeField from "@/components/reading/ReadingTypeField";
 import { currencyOptions, getCurrencyCode, type CurrencyCode } from "@/lib/currency";
 import {
   getAllEntries,
@@ -29,6 +30,7 @@ import { computeTimeSummary, formatYearMonthDayDuration } from "@/lib/timeUtils"
 import { createListItem, getListItems, sortListItems, type ListItem } from "@/lib/listItems";
 import { isTaskCategory } from "@/lib/taskStatus";
 import { getGoalTrackingMetadata } from "@/lib/goalTrackingMetadata";
+import { getReadingType, type ReadingType } from "@/lib/readingItems";
 import {
   getBookTopicReadingEntries,
   mergeBookReadingItemsIntoTopics,
@@ -177,6 +179,7 @@ export default function AddEntry() {
   const [billingCycle, setBillingCycle] = useState<BillingCycle>("monthly");
   const [subscriptionType, setSubscriptionType] = useState<"fixed" | "refill">("fixed");
   const [autoRenew, setAutoRenew] = useState(false);
+  const [readingType, setReadingType] = useState<ReadingType>("book");
   const [readingUrl, setReadingUrl] = useState("");
   const [readingTopic, setReadingTopic] = useState("");
   const [readingStatus, setReadingStatus] = useState<ReadingStatus>("to_read");
@@ -367,6 +370,14 @@ export default function AddEntry() {
           setSubscriptionType(storedSubscriptionType);
           setBillingCycle(storedSubscriptionType === "refill" && storedBillingCycle === "custom" ? "monthly" : storedBillingCycle);
           setAutoRenew(entry.metadata.auto_renew === true);
+          setReadingType(
+            getReadingType(
+              entry.metadata,
+              Array.isArray(entry.metadata.reading_books) && entry.metadata.reading_books.length > 0
+                ? "book"
+                : "other"
+            )
+          );
           setReadingUrl(typeof entry.metadata.reading_url === "string" ? entry.metadata.reading_url : "");
           setReadingTopic(typeof entry.metadata.reading_topic === "string" ? entry.metadata.reading_topic : "");
           setReadingStatus(
@@ -762,10 +773,25 @@ export default function AddEntry() {
         billing_cycle: isSubscription ? billingCycle : null,
         subscription_type: isSubscription ? subscriptionType : null,
         auto_renew: isSubscription && subscriptionType === "fixed" ? autoRenew : null,
+        reading_type: isReading ? readingType : null,
         reading_url: isReading && readingUrl.trim() ? readingUrl.trim() : null,
         reading_topic: isReading && readingTopic.trim() ? readingTopic.trim() : null,
         reading_status: isReading ? readingStatus : null,
         reading_priority: isReading ? readingPriorityValue : null,
+        reading_books: isReading ? existingEntry?.metadata.reading_books ?? null : null,
+        reading_selected_book_id: isReading ? existingEntry?.metadata.reading_selected_book_id ?? null : null,
+        reading_archived: isReading ? existingEntry?.metadata.reading_archived ?? null : null,
+        reading_archived_at: isReading ? existingEntry?.metadata.reading_archived_at ?? null : null,
+        reading_split_item_count: isReading ? existingEntry?.metadata.reading_split_item_count ?? null : null,
+        reading_migration_source_group_id: isReading
+          ? existingEntry?.metadata.reading_migration_source_group_id ?? null
+          : null,
+        reading_migration_source_book_id: isReading
+          ? existingEntry?.metadata.reading_migration_source_book_id ?? null
+          : null,
+        reading_migration_source_book_index: isReading
+          ? existingEntry?.metadata.reading_migration_source_book_index ?? null
+          : null,
         reading_started_date:
           isReading && readingStatus === "reading"
             ? (existingEntry?.metadata.reading_started_date as string | undefined) ?? new Date().toISOString()
@@ -1434,6 +1460,13 @@ export default function AddEntry() {
 
           {isReading ? (
             <div className={`${sectionPanelClass} md:grid-cols-2 xl:grid-cols-4`}>
+              <ReadingTypeField
+                id="readingType"
+                value={readingType}
+                onChange={setReadingType}
+                labelClassName="grid gap-2 text-sm font-medium text-stone-700 dark:text-stone-200"
+                selectClassName={inputClass}
+              />
               <div className="grid gap-2">
                 <label className="text-sm font-medium text-stone-700 dark:text-stone-200" htmlFor="readingTopic">
                   Topic

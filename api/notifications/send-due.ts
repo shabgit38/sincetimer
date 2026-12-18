@@ -146,7 +146,9 @@ export function shouldSendReminder(entry: ReminderEntry, timezone: string, now =
   const reminderLocalMinutes = reminderHour * 60 + reminderMinute;
 
   return {
-    due: reminderDate === todayLocal && currentLocalMinutes >= reminderLocalMinutes,
+    due: entry.metadata.reading_archived !== true &&
+      reminderDate === todayLocal &&
+      currentLocalMinutes >= reminderLocalMinutes,
     reminderAt: getReminderKeyTimestamp(reminderDate, reminderTime),
   };
 }
@@ -289,7 +291,7 @@ export default async function handler(request: VercelRequest, response: VercelRe
     }
 
     const pendingReadingEntries = ((readingEntries ?? []) as ReadingEntry[]).filter(
-      (entry) => entry.metadata?.reading_status !== 'done'
+      (entry) => entry.metadata?.reading_archived !== true && entry.metadata?.reading_status !== 'done'
     );
 
     for (const subscription of activeSubscriptions) {

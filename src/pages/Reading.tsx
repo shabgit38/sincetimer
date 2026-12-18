@@ -3,8 +3,18 @@ import { ExternalLink, Pencil, Plus, Save as SaveIcon, Star, Trash2, X } from "l
 import { useSearchParams } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
-import { deleteEntry, getAllEntries, insertEntry, updateEntry } from "@/lib/db";
+import ReadingTypeField from "@/components/reading/ReadingTypeField";
+import { deleteEntry, getAllEntries, insertEntries, insertEntry, updateEntry } from "@/lib/db";
 import { getReadingBooks, parseBookTitlesFromNotes, type ReadingBook } from "@/lib/readingBooks";
+import {
+  createReadingBookEntryPayloads,
+  getArchivedReadingGroups,
+  getReadingType,
+  getReadingTypeLabel,
+  getVisibleReadingEntries,
+  isArchivedReadingGroup,
+  type ReadingType,
+} from "@/lib/readingItems";
 import { compareReadingEntries } from "@/lib/readingSort";
 import type { Entry, EntryPayload } from "@/types/entry";
 
@@ -12,6 +22,7 @@ type ReadingStatus = "to_read" | "reading" | "done";
 
 type ReadingEditDraft = {
   title: string;
+  type: ReadingType;
   url: string;
   topic: string;
   status: ReadingStatus;
@@ -83,6 +94,7 @@ function getReadingDraft(entry: Entry): ReadingEditDraft {
   const priority = getNumberMetadata(entry, "reading_priority");
   return {
     title: entry.title,
+    type: getReadingType(entry.metadata, getReadingBooks(entry).length > 0 ? "book" : "other"),
     url: getStringMetadata(entry, "reading_url"),
     topic: getStringMetadata(entry, "reading_topic"),
     status: getReadingStatus(entry),
@@ -112,6 +124,7 @@ function ReadingBookList({
   onSelect,
   onAdd,
   onRemove,
+  onSplit,
 }: {
   entry: Entry;
   books: ReadingBook[];
@@ -120,6 +133,7 @@ function ReadingBookList({
   onSelect: (entry: Entry, bookId: string) => void;
   onAdd: (entry: Entry, title: string) => void;
   onRemove: (entry: Entry, bookId: string) => void;
+  onSplit: (entry: Entry) => void;
 }) {
   const [newBookTitle, setNewBookTitle] = useState("");
 
@@ -133,7 +147,19 @@ function ReadingBookList({
 
   return (
     <div className="mt-3 rounded-lg border border-stone-200 bg-stone-50 p-3 dark:border-white/10 dark:bg-white/[0.03]">
-      <p className="mb-2 text-xs font-semibold text-stone-700 dark:text-stone-200">Books in this list</p>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs font-semibold text-stone-700 dark:text-stone-200">Books in this list</p>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          className="h-7 text-[11px]"
+          disabled={saving}
+          onClick={() => onSplit(entry)}
+        >
+          Split into individual entries
+        </Button>
+      </div>
       <ul className="space-y-1">
         {books.map((book) => (
           <li key={book.id} className="flex items-center gap-2 rounded-md px-2 py-1.5 hover:bg-white dark:hover:bg-white/[0.05]">
@@ -281,6 +307,7 @@ function ReadingListItem({
   onSelectBook,
   onAddBook,
   onRemoveBook,
+  onSplitBookList,
   onConvertNotes,
   statusSaving,
   focused,
@@ -294,6 +321,7 @@ function ReadingListItem({
   onSelectBook: (entry: Entry, bookId: string) => void;
   onAddBook: (entry: Entry, title: string) => void;
   onRemoveBook: (entry: Entry, bookId: string) => void;
+  onSplitBookList: (entry: Entry) => void;
   onConvertNotes: (entry: Entry) => void;
   statusSaving: boolean;
   focused: boolean;
@@ -313,6 +341,7 @@ function ReadingListItem({
   const isFavorite = entry.metadata.favorite === true;
   const books = getReadingBooks(entry);
   const selectedBookId = getStringMetadata(entry, "reading_selected_book_id");
+  const type = books.length > 0 ? "book" : getReadingType(entry.metadata);
   const canConvertNotes = parseBookTitlesFromNotes(entry.notes ?? "").length > 0;
 
   return (
@@ -324,7 +353,12 @@ function ReadingListItem({
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[11px] uppercase tracking-[0.16em] text-stone-500 dark:text-stone-400">{topic}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-medium text-stone-600 dark:bg-white/[0.08] dark:text-stone-300">
+              {getReadingTypeLabel(type)}
+            </span>
+            <p className="text-[11px] uppercase tracking-[0.16em] text-stone-500 dark:text-stone-400">{topic}</p>
+          </div>
           <h3 className="mt-1 break-words text-sm font-semibold text-stone-950 dark:text-stone-50">{entry.title}</h3>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
@@ -419,6 +453,7 @@ function ReadingListItem({
           onSelect={onSelectBook}
           onAdd={onAddBook}
           onRemove={onRemoveBook}
+          onSplit={onSplitBookList}
         />
       ) : null}
       {entry.notes && books.length > 0 ? (
@@ -465,6 +500,13 @@ function ReadingEditForm({
           Title
           <input className={inputClass} value={draft.title} onChange={(event) => onChange({ ...draft, title: event.target.value })} />
         </label>
+        <ReadingTypeField
+          id="reading-edit-type"
+          value={draft.type}
+          onChange={(type) => onChange({ ...draft, type })}
+          labelClassName="grid gap-1 text-xs font-medium text-stone-600 dark:text-stone-300"
+          selectClassName={inputClass}
+        />
         <label className="grid gap-1 text-xs font-medium text-stone-600 dark:text-stone-300">
           Link
           <input className={inputClass} value={draft.url} onChange={(event) => onChange({ ...draft, url: event.target.value })} />
@@ -550,6 +592,7 @@ export default function Reading() {
   const [conversionDrafts, setConversionDrafts] = useState<BookConversionDraft[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [title, setTitle] = useState("");
+  const [readingType, setReadingType] = useState<ReadingType>("book");
   const [url, setUrl] = useState("");
   const [topic, setTopic] = useState("");
   const [notes, setNotes] = useState("");
@@ -581,12 +624,15 @@ export default function Reading() {
     itemRefs.current.get(focusedId)?.scrollIntoView({ block: "center", behavior: "smooth" });
   }, [entries, focusedId, loading]);
 
+  const visibleEntries = useMemo(() => getVisibleReadingEntries(entries), [entries]);
+  const archivedGroups = useMemo(() => getArchivedReadingGroups(entries), [entries]);
+
   const columns = useMemo(() => {
     return {
-      active: entries.filter((entry) => getReadingStatus(entry) !== "done").sort(compareReadingEntries),
-      done: entries.filter((entry) => getReadingStatus(entry) === "done").sort(compareReadingEntries),
+      active: visibleEntries.filter((entry) => getReadingStatus(entry) !== "done").sort(compareReadingEntries),
+      done: visibleEntries.filter((entry) => getReadingStatus(entry) === "done").sort(compareReadingEntries),
     };
-  }, [entries]);
+  }, [visibleEntries]);
 
   const startNotesConversion = (entry: Entry) => {
     setConversionEntryId(entry.id);
@@ -705,6 +751,69 @@ export default function Reading() {
     } : {}, "Unable to remove this book.");
   };
 
+  const handleSplitBookList = async (entry: Entry) => {
+    if (savingEntryId === entry.id || isArchivedReadingGroup(entry)) return;
+    const bookCount = getReadingBooks(entry).length;
+    if (bookCount === 0) return;
+    if (!window.confirm(
+      `Create ${bookCount} individual reading entries? The original list will be kept in the archive.`
+    )) return;
+
+    setSavingEntryId(entry.id);
+    setError(null);
+    try {
+      const currentEntries = await getAllEntries();
+      const currentGroup = currentEntries.find((item) => item.id === entry.id);
+      if (!currentGroup) throw new Error("Unable to find this reading list.");
+      const currentBooks = getReadingBooks(currentGroup);
+      const payloads = createReadingBookEntryPayloads(currentGroup);
+      if (payloads.length === 0) throw new Error("This reading list no longer contains any books.");
+
+      const existingChildren = currentEntries.filter(
+        (item) => item.metadata.reading_migration_source_group_id === currentGroup.id
+      );
+      const existingByIndex = new Map<number, Entry>();
+      existingChildren.forEach((child) => {
+        const index = child.metadata.reading_migration_source_book_index;
+        if (typeof index !== "number" || !Number.isInteger(index)) return;
+        if (existingByIndex.has(index)) {
+          throw new Error("Duplicate split records were found. The original list was not archived.");
+        }
+        existingByIndex.set(index, child);
+      });
+      if ([...existingByIndex.keys()].some((index) => index < 0 || index >= payloads.length)) {
+        throw new Error("The source list changed during a previous split. No new entries were created.");
+      }
+
+      for (const [index, payload] of payloads.entries()) {
+        const existingChild = existingByIndex.get(index);
+        if (!existingChild) continue;
+        if (existingChild.metadata.reading_migration_source_book_id !== currentBooks[index]?.id) {
+          throw new Error("The source list changed during a previous split. No new entries were created.");
+        }
+        await updateEntry(existingChild.id, payload);
+      }
+
+      const missingPayloads = payloads.filter((_, index) => !existingByIndex.has(index));
+      await insertEntries(missingPayloads);
+
+      await updateEntry(currentGroup.id, {
+        metadata: {
+          ...currentGroup.metadata,
+          reading_archived: true,
+          reading_archived_at: new Date().toISOString(),
+          reading_split_item_count: payloads.length,
+        },
+      });
+      await loadReading();
+    } catch (splitError) {
+      console.error(splitError);
+      setError("Unable to split this book list. The original is preserved; retry the split to continue.");
+    } finally {
+      setSavingEntryId(null);
+    }
+  };
+
   const handleAdd = async (event: React.FormEvent) => {
     event.preventDefault();
     setError(null);
@@ -738,6 +847,7 @@ export default function Reading() {
         next_due_date: null,
         repeat_interval_days: null,
         metadata: {
+          reading_type: readingType,
           reading_url: trimmedUrl || null,
           reading_topic: trimmedTopic || null,
           reading_status: status,
@@ -754,6 +864,7 @@ export default function Reading() {
       };
       await insertEntry(payload);
       setTitle("");
+      setReadingType("book");
       setUrl("");
       setTopic("");
       setNotes("");
@@ -930,6 +1041,7 @@ export default function Reading() {
         repeat_interval_days: null,
         metadata: {
           ...entry.metadata,
+          reading_type: editDraft.type,
           reading_url: trimmedUrl || null,
           reading_topic: trimmedTopic || null,
           reading_status: editDraft.status,
@@ -964,7 +1076,7 @@ export default function Reading() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="text-2xl font-semibold text-stone-950 dark:text-stone-50">Reading</h2>
-          <p className="text-sm text-stone-500 dark:text-stone-400">Track links, topics, and notes for focused reading.</p>
+          <p className="text-sm text-stone-500 dark:text-stone-400">Track each book, article, or post individually by topic and status.</p>
         </div>
       </div>
 
@@ -973,8 +1085,8 @@ export default function Reading() {
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_300px]">
       {loading ? (
         <div className="rounded-2xl border border-dashed border-[#ff8080] bg-white p-8 text-sm text-stone-500 dark:border-[#ff8080] dark:bg-white/[0.04] xl:col-span-2">Loading reading list...</div>
-      ) : entries.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-[#ff8080] bg-white p-8 text-sm text-stone-500 dark:border-[#ff8080] dark:bg-white/[0.04] xl:col-span-2">No reading links yet.</div>
+      ) : visibleEntries.length === 0 && archivedGroups.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-[#ff8080] bg-white p-8 text-sm text-stone-500 dark:border-[#ff8080] dark:bg-white/[0.04] xl:col-span-2">No reading items yet.</div>
       ) : (
         <>
           <section className="space-y-4 xl:col-span-2">
@@ -1001,6 +1113,7 @@ export default function Reading() {
                       onSelectBook={handleSelectBook}
                       onAddBook={handleAddBook}
                       onRemoveBook={handleRemoveBook}
+                      onSplitBookList={handleSplitBookList}
                       onConvertNotes={startNotesConversion}
                       statusSaving={savingEntryId === entry.id}
                       focused={focusedId === entry.id}
@@ -1032,7 +1145,7 @@ export default function Reading() {
               <ul className="space-y-3">
                 {columns.done.map((entry) => (
                   <li key={entry.id} className="space-y-3">
-                    <ReadingListItem entry={entry} onStatusChange={handleStatusChange} onToggleFavorite={handleToggleFavorite} onStartEdit={startEditing} onDelete={handleDelete} onSelectBook={handleSelectBook} onAddBook={handleAddBook} onRemoveBook={handleRemoveBook} onConvertNotes={startNotesConversion} statusSaving={savingEntryId === entry.id} focused={focusedId === entry.id} itemRef={setItemRef(entry.id)} />
+                    <ReadingListItem entry={entry} onStatusChange={handleStatusChange} onToggleFavorite={handleToggleFavorite} onStartEdit={startEditing} onDelete={handleDelete} onSelectBook={handleSelectBook} onAddBook={handleAddBook} onRemoveBook={handleRemoveBook} onSplitBookList={handleSplitBookList} onConvertNotes={startNotesConversion} statusSaving={savingEntryId === entry.id} focused={focusedId === entry.id} itemRef={setItemRef(entry.id)} />
                     {editingId === entry.id && editDraft ? <ReadingEditForm draft={editDraft} saving={savingEntryId === entry.id} onChange={setEditDraft} onCancel={cancelEditing} onSave={() => void handleSaveEdit(entry)} /> : null}
                   </li>
                 ))}
@@ -1046,8 +1159,15 @@ export default function Reading() {
             <span className="rounded-full bg-stone-100 px-2.5 py-1 text-stone-600 dark:bg-white/[0.08] dark:text-stone-300">Area: Personal</span>
             <span className="rounded-full bg-stone-100 px-2.5 py-1 text-stone-600 dark:bg-white/[0.08] dark:text-stone-300">Category: Reading</span>
           </div>
-          <label className="grid gap-1 text-xs font-medium text-stone-600 dark:text-stone-300">Title *<input className={inputClass} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Title or research question" required /></label>
-          <label className="grid gap-1 text-xs font-medium text-stone-600 dark:text-stone-300">Link<input className={inputClass} type="url" value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://..." /></label>
+          <ReadingTypeField
+            id="reading-new-type"
+            value={readingType}
+            onChange={setReadingType}
+            labelClassName="grid gap-1 text-xs font-medium text-stone-600 dark:text-stone-300"
+            selectClassName={inputClass}
+          />
+          <label className="grid gap-1 text-xs font-medium text-stone-600 dark:text-stone-300">Title *<input className={inputClass} value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Book, article, or post name" required /></label>
+          <label className="grid gap-1 text-xs font-medium text-stone-600 dark:text-stone-300">Link (optional)<input className={inputClass} type="url" value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://..." /></label>
           <div className="grid grid-cols-[minmax(0,1fr)_96px] gap-3">
             <label className="grid min-w-0 gap-1 text-xs font-medium text-stone-600 dark:text-stone-300">Topic<input className={`${inputClass} h-9 min-w-0 w-full`} value={topic} onChange={(event) => setTopic(event.target.value)} /></label>
             <label className="grid min-w-0 gap-1 text-xs font-medium text-stone-600 dark:text-stone-300">Priority<input className={`${inputClass} h-9 min-w-0 w-full px-2 text-center`} type="number" value={priority} onChange={(event) => setPriority(event.target.value)} placeholder="1–5" min="1" max="5" step="1" /></label>
@@ -1064,6 +1184,44 @@ export default function Reading() {
           <Button className="w-10 !px-0" type="submit" disabled={saving} title="Save new reading entry" aria-label="Save new reading entry"><SaveIcon className="h-4 w-4" /></Button>
         </form>
       </div>
+      {archivedGroups.length > 0 ? (
+        <section className="rounded-2xl border border-stone-200 bg-white p-4 dark:border-white/10 dark:bg-white/[0.04]">
+          <h3 className="text-base font-semibold text-stone-950 dark:text-stone-50">Archived original book lists</h3>
+          <p className="mt-1 text-xs text-stone-500 dark:text-stone-400">
+            These source lists are kept as read-only copies after splitting.
+          </p>
+          <ul className="mt-3 space-y-2">
+            {archivedGroups.map((group) => {
+              const books = getReadingBooks(group);
+              return (
+                <li key={group.id} className="rounded-lg border border-stone-200 px-3 py-2 dark:border-white/10">
+                  <details>
+                    <summary className="cursor-pointer text-sm font-medium text-stone-800 dark:text-stone-100">
+                      {group.title} ({books.length} {books.length === 1 ? "book" : "books"})
+                    </summary>
+                    <p className="mt-2 text-xs text-stone-500 dark:text-stone-400">
+                      Topic: {getStringMetadata(group, "reading_topic") || "General"}
+                    </p>
+                    <ul className="mt-2 space-y-1">
+                      {books.map((book) => (
+                        <li key={book.id} className="flex items-center justify-between gap-2 text-sm text-stone-700 dark:text-stone-200">
+                          <span>{book.title}</span>
+                          <span className="text-xs capitalize">{book.status.replace("_", " ")}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    {group.notes ? (
+                      <p className="mt-2 whitespace-pre-line text-sm text-stone-600 dark:text-stone-300">
+                        {group.notes}
+                      </p>
+                    ) : null}
+                  </details>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
       {conversionEntryId ? (
         <BookConversionDialog
           drafts={conversionDrafts}

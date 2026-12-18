@@ -1,0 +1,90 @@
+import { getReadingBooks } from "@/lib/readingBooks";
+import type { Entry, EntryPayload } from "@/types/entry";
+
+export const readingTypes = [
+  { value: "book", label: "Book" },
+  { value: "article", label: "Article" },
+  { value: "blog", label: "Blog post" },
+  { value: "other", label: "Other" },
+] as const;
+
+export type ReadingType = (typeof readingTypes)[number]["value"];
+
+export function getReadingType(
+  metadata: Record<string, unknown>,
+  fallback: ReadingType = "other"
+): ReadingType {
+  const value = metadata.reading_type;
+  const option = typeof value === "string"
+    ? readingTypes.find((readingType) => readingType.value === value)
+    : undefined;
+  if (option) return option.value;
+  return fallback;
+}
+
+export function getReadingTypeLabel(type: ReadingType) {
+  return readingTypes.find((option) => option.value === type)?.label ?? "Other";
+}
+
+export function isArchivedReadingGroup(entry: Entry) {
+  return entry.metadata.reading_archived === true;
+}
+
+export function getArchivedReadingGroups(entries: Entry[]) {
+  return entries.filter(isArchivedReadingGroup);
+}
+
+export function getVisibleReadingEntries(entries: Entry[]) {
+  const archivedGroupIds = new Set(
+    entries.filter(isArchivedReadingGroup).map((entry) => entry.id)
+  );
+
+  return entries.filter((entry) => {
+    if (isArchivedReadingGroup(entry)) return false;
+    const sourceGroupId = entry.metadata.reading_migration_source_group_id;
+    return typeof sourceGroupId !== "string" || archivedGroupIds.has(sourceGroupId);
+  });
+}
+
+export function createReadingBookEntryPayloads(group: Entry): EntryPayload[] {
+  const books = getReadingBooks(group);
+  const startedDate =
+    typeof group.metadata.reading_started_date === "string"
+      ? group.metadata.reading_started_date
+      : null;
+  const completedDate =
+    typeof group.metadata.reading_completed_date === "string"
+      ? group.metadata.reading_completed_date
+      : null;
+
+  return books.map((book, index) => {
+    const metadata = { ...group.metadata };
+    delete metadata.reading_books;
+    delete metadata.reading_selected_book_id;
+    delete metadata.reading_archived;
+    delete metadata.reading_archived_at;
+    delete metadata.reading_split_item_count;
+    metadata.reading_type = "book";
+    metadata.reading_status = book.status;
+    metadata.reading_started_date = book.status === "reading" ? startedDate : null;
+    metadata.reading_completed_date =
+      book.status === "done" && group.metadata.reading_status === "done" ? completedDate : null;
+    metadata.reading_migration_source_group_id = group.id;
+    metadata.reading_migration_source_book_id = book.id;
+    metadata.reading_migration_source_book_index = index;
+
+    return {
+      title: book.title,
+      area: group.area,
+      category: group.category,
+      entry_date: group.entry_date,
+      next_due_date: group.next_due_date,
+      repeat_interval_days: group.repeat_interval_days,
+      metadata,
+      price: group.price,
+      notes: group.notes,
+      reminder_enabled: group.reminder_enabled,
+      reminder_time: group.reminder_time,
+    };
+  });
+}

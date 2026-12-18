@@ -257,6 +257,17 @@ export async function insertEntry(entry: EntryPayload): Promise<string> {
   return data.id as string;
 }
 
+export async function insertEntries(entries: EntryPayload[]): Promise<void> {
+  if (entries.length === 0) return;
+  const userId = await requireUserId();
+  const now = new Date().toISOString();
+  const { error } = await supabase
+    .from('entries')
+    .insert(entries.map((entry) => ({ ...entry, user_id: userId, created_at: now, updated_at: now })));
+
+  if (error) throw error;
+}
+
 export async function getAllEntries(): Promise<Entry[]> {
   const { data, error } = await supabase
     .from('entries')
