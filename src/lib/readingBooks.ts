@@ -36,10 +36,3 @@ export function getReadingBooks(entry: Entry): ReadingBook[] {
     }];
   });
 }
-
-export function parseBookTitlesFromNotes(notes: string): string[] {
-  return notes
-    .split(/\r?\n/)
-    .map((line) => line.trim().replace(/^(?:(?:[-*+•])\s+|\d+[.)]\s*)/, "").trim())
-    .filter(Boolean);
-}

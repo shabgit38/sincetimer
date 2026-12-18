@@ -5,7 +5,7 @@ import { useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import ReadingTypeField from "@/components/reading/ReadingTypeField";
 import { deleteEntry, getAllEntries, insertEntries, insertEntry, updateEntry } from "@/lib/db";
-import { getReadingBooks, parseBookTitlesFromNotes, type ReadingBook } from "@/lib/readingBooks";
+import { getReadingBooks, type ReadingBook } from "@/lib/readingBooks";
 import {
   createReadingBookEntryPayloads,
   getArchivedReadingGroups,
@@ -208,96 +208,6 @@ function ReadingBookList({
   );
 }
 
-type BookConversionDraft = { id: string; title: string };
-
-function BookConversionDialog({
-  drafts,
-  onChange,
-  onClose,
-  onConvert,
-  saving,
-}: {
-  drafts: BookConversionDraft[];
-  onChange: (drafts: BookConversionDraft[]) => void;
-  onClose: () => void;
-  onConvert: () => void;
-  saving: boolean;
-}) {
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !saving) onClose();
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onClose, saving]);
-
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-      role="presentation"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !saving) onClose();
-      }}
-    >
-      <section
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="book-conversion-title"
-        className="max-h-[85vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-stone-200 bg-white p-5 shadow-xl dark:border-white/15 dark:bg-stone-950"
-      >
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h3 id="book-conversion-title" className="text-lg font-semibold text-stone-950 dark:text-stone-50">Convert notes to book list</h3>
-            <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">Review the detected titles. Your original notes will be preserved.</p>
-          </div>
-          <Button size="sm" variant="ghost" className="w-8 !px-0" onClick={onClose} disabled={saving} aria-label="Close preview">
-            <X className="h-4 w-4" />
-          </Button>
-        </div>
-        <ul className="mt-4 space-y-2">
-          {drafts.map((draft) => (
-            <li key={draft.id} className="flex items-center gap-2">
-              <input
-                className={`${inputClass} min-w-0 flex-1`}
-                value={draft.title}
-                disabled={saving}
-                onChange={(event) => onChange(drafts.map((item) => item.id === draft.id ? { ...item, title: event.target.value } : item))}
-                aria-label="Book title preview"
-              />
-              <Button
-                size="sm"
-                variant="outline"
-                className="w-8 !px-0"
-                disabled={saving}
-                onClick={() => onChange(drafts.filter((item) => item.id !== draft.id))}
-                aria-label={`Remove ${draft.title || "book"} from preview`}
-              >
-                <Trash2 className="h-4 w-4" />
-              </Button>
-            </li>
-          ))}
-        </ul>
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={saving}
-            onClick={() => onChange([...drafts, { id: crypto.randomUUID(), title: "" }])}
-          >
-            <Plus className="mr-1 h-4 w-4" /> Add book
-          </Button>
-          <div className="flex gap-2">
-            <Button size="sm" variant="outline" onClick={onClose} disabled={saving}>Cancel</Button>
-            <Button size="sm" onClick={onConvert} disabled={saving || !drafts.some((draft) => draft.title.trim())}>
-              {saving ? "Converting..." : "Convert"}
-            </Button>
-          </div>
-        </div>
-      </section>
-    </div>
-  );
-}
-
 function ReadingListItem({
   entry,
   onStatusChange,
@@ -308,7 +218,6 @@ function ReadingListItem({
   onAddBook,
   onRemoveBook,
   onSplitBookList,
-  onConvertNotes,
   statusSaving,
   focused,
   itemRef,
@@ -322,7 +231,6 @@ function ReadingListItem({
   onAddBook: (entry: Entry, title: string) => void;
   onRemoveBook: (entry: Entry, bookId: string) => void;
   onSplitBookList: (entry: Entry) => void;
-  onConvertNotes: (entry: Entry) => void;
   statusSaving: boolean;
   focused: boolean;
   itemRef: (node: HTMLDivElement | null) => void;
@@ -342,7 +250,6 @@ function ReadingListItem({
   const books = getReadingBooks(entry);
   const selectedBookId = getStringMetadata(entry, "reading_selected_book_id");
   const type = books.length > 0 ? "book" : getReadingType(entry.metadata);
-  const canConvertNotes = parseBookTitlesFromNotes(entry.notes ?? "").length > 0;
 
   return (
     <div
@@ -462,19 +369,7 @@ function ReadingListItem({
           <p className="mt-1 whitespace-pre-line text-sm text-stone-600 dark:text-stone-300">{entry.notes}</p>
         </details>
       ) : entry.notes ? (
-        <div className="mt-2 flex flex-wrap items-start justify-between gap-2">
-          <p className="min-w-0 flex-1 whitespace-pre-line text-sm text-stone-600 dark:text-stone-300">{entry.notes}</p>
-          {canConvertNotes ? (
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-7 shrink-0 text-[11px]"
-              onClick={() => onConvertNotes(entry)}
-            >
-              Convert notes to book list
-            </Button>
-          ) : null}
-        </div>
+        <p className="mt-2 whitespace-pre-line text-sm text-stone-600 dark:text-stone-300">{entry.notes}</p>
       ) : null}
     </div>
   );
@@ -588,8 +483,6 @@ export default function Reading() {
   const [savingEntryId, setSavingEntryId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState<ReadingEditDraft | null>(null);
-  const [conversionEntryId, setConversionEntryId] = useState<string | null>(null);
-  const [conversionDrafts, setConversionDrafts] = useState<BookConversionDraft[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [readingType, setReadingType] = useState<ReadingType>("book");
@@ -633,65 +526,6 @@ export default function Reading() {
       done: visibleEntries.filter((entry) => getReadingStatus(entry) === "done").sort(compareReadingEntries),
     };
   }, [visibleEntries]);
-
-  const startNotesConversion = (entry: Entry) => {
-    setConversionEntryId(entry.id);
-    setConversionDrafts(
-      parseBookTitlesFromNotes(entry.notes ?? "").map((bookTitle) => ({
-        id: crypto.randomUUID(),
-        title: bookTitle,
-      }))
-    );
-  };
-
-  const closeNotesConversion = () => {
-    if (savingEntryId === conversionEntryId) return;
-    setConversionEntryId(null);
-    setConversionDrafts([]);
-  };
-
-  const handleConvertNotes = async () => {
-    const entry = entries.find((item) => item.id === conversionEntryId);
-    if (!entry) {
-      setError("Unable to find this reading item.");
-      return;
-    }
-
-    const titles = conversionDrafts.map((draft) => draft.title.trim()).filter(Boolean);
-    if (titles.length === 0) {
-      setError("Add at least one book title to convert.");
-      return;
-    }
-
-    const status = getReadingStatus(entry);
-    const now = new Date().toISOString();
-    const books = titles.map((bookTitle, index) => ({
-      id: conversionDrafts.filter((draft) => draft.title.trim())[index].id,
-      title: bookTitle,
-      status: status === "done" ? "done" as const : status === "reading" && index === 0 ? "reading" as const : "to_read" as const,
-    }));
-
-    setSavingEntryId(entry.id);
-    setError(null);
-    try {
-      await updateEntry(entry.id, {
-        metadata: {
-          ...entry.metadata,
-          reading_books: books,
-          reading_selected_book_id: status === "reading" ? books[0]?.id ?? null : null,
-          reading_started_date: status === "reading" ? getReadingStartedDate(entry) || now : null,
-        },
-      });
-      setConversionEntryId(null);
-      setConversionDrafts([]);
-      await loadReading();
-    } catch (convertError) {
-      console.error(convertError);
-      setError("Unable to convert notes to a book list.");
-    } finally {
-      setSavingEntryId(null);
-    }
-  };
 
   const saveBooks = async (
     entry: Entry,
@@ -1114,7 +948,6 @@ export default function Reading() {
                       onAddBook={handleAddBook}
                       onRemoveBook={handleRemoveBook}
                       onSplitBookList={handleSplitBookList}
-                      onConvertNotes={startNotesConversion}
                       statusSaving={savingEntryId === entry.id}
                       focused={focusedId === entry.id}
                       itemRef={setItemRef(entry.id)}
@@ -1145,7 +978,7 @@ export default function Reading() {
               <ul className="space-y-3">
                 {columns.done.map((entry) => (
                   <li key={entry.id} className="space-y-3">
-                    <ReadingListItem entry={entry} onStatusChange={handleStatusChange} onToggleFavorite={handleToggleFavorite} onStartEdit={startEditing} onDelete={handleDelete} onSelectBook={handleSelectBook} onAddBook={handleAddBook} onRemoveBook={handleRemoveBook} onSplitBookList={handleSplitBookList} onConvertNotes={startNotesConversion} statusSaving={savingEntryId === entry.id} focused={focusedId === entry.id} itemRef={setItemRef(entry.id)} />
+                    <ReadingListItem entry={entry} onStatusChange={handleStatusChange} onToggleFavorite={handleToggleFavorite} onStartEdit={startEditing} onDelete={handleDelete} onSelectBook={handleSelectBook} onAddBook={handleAddBook} onRemoveBook={handleRemoveBook} onSplitBookList={handleSplitBookList} statusSaving={savingEntryId === entry.id} focused={focusedId === entry.id} itemRef={setItemRef(entry.id)} />
                     {editingId === entry.id && editDraft ? <ReadingEditForm draft={editDraft} saving={savingEntryId === entry.id} onChange={setEditDraft} onCancel={cancelEditing} onSave={() => void handleSaveEdit(entry)} /> : null}
                   </li>
                 ))}
@@ -1221,15 +1054,6 @@ export default function Reading() {
             })}
           </ul>
         </section>
-      ) : null}
-      {conversionEntryId ? (
-        <BookConversionDialog
-          drafts={conversionDrafts}
-          onChange={setConversionDrafts}
-          onClose={closeNotesConversion}
-          onConvert={() => void handleConvertNotes()}
-          saving={savingEntryId === conversionEntryId}
-        />
       ) : null}
     </section>
   );
