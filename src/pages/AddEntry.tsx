@@ -18,7 +18,7 @@ import { generatePlanSessions } from "@/lib/planScheduler";
 import { getNextRecurrenceDate, type RecurrenceConfig } from "@/lib/recurrence";
 import { replacePlanSessions, replaceScheduledPlanSessions, updatePlanStatus } from "@/lib/plans";
 import { getPlanPauseShiftDays, getPlanStatus } from "@/lib/planStatus";
-import { isPlanAreaCategory } from "@/lib/entryClassification";
+import { isPlanCategory } from "@/lib/entryClassification";
 import {
   getBillingCycle,
   getNextSubscriptionDueDate,
@@ -218,7 +218,7 @@ export default function AddEntry() {
   const isSubscription = normalizedCategory === "subscription";
   const isPurchase = normalizedCategory === "purchase";
   const isHealthRecord = normalizedCategory === "health record";
-  const isPlan = isPlanAreaCategory(area, category);
+  const isPlan = isPlanCategory(category);
   const isJustReadGoal = isPlan && title.trim().toLocaleLowerCase() === "just read";
   const returnPath = isPlan ? "/goals" : "/";
   const isReading = normalizedCategory === "reading";
@@ -427,7 +427,7 @@ export default function AddEntry() {
           return;
         }
 
-        const isRequestedPlan = requestedCategory && ["goal", "plan"].includes(normalizeCategory(requestedCategory));
+        const isRequestedPlan = requestedCategory && normalizeCategory(requestedCategory) === "plan";
         const categoryFromQuery = isRequestedPlan
           ? categoryOptions.find((option) => normalizeCategory(option.name) === "learning")?.name ?? "Learning"
           : requestedCategory

@@ -1,5 +1,23 @@
 begin;
 
+delete from public.areas a
+where lower(btrim(a.name)) = 'plan'
+  and not exists (
+    select 1
+    from public.entries e
+    where e.user_id = a.user_id
+      and lower(btrim(e.area)) = lower(btrim(a.name))
+  );
+
+delete from public.categories c
+where lower(btrim(c.name)) = 'goal'
+  and not exists (
+    select 1
+    from public.entries e
+    where e.user_id = c.user_id
+      and lower(btrim(e.category)) = lower(btrim(c.name))
+  );
+
 drop policy if exists "Users can delete their settings" on public.settings;
 create policy "Users can delete their settings"
   on public.settings for delete
@@ -260,7 +278,6 @@ declare
   v_user_id uuid := auth.uid();
   v_metadata jsonb;
   v_category text;
-  v_area text;
   v_current_status text;
   v_paused_at timestamptz;
   v_end_date date;
@@ -279,8 +296,8 @@ begin
     raise exception using errcode = '22023', message = 'Resume shift days must be zero or greater.';
   end if;
 
-  select metadata, category, area
-  into v_metadata, v_category, v_area
+  select metadata, category
+  into v_metadata, v_category
   from public.entries
   where id = p_entry_id and user_id = v_user_id
   for update;
@@ -289,12 +306,12 @@ begin
     raise exception using errcode = 'P0002', message = 'Plan entry was not found.';
   end if;
 
-  if lower(btrim(v_area)) <> 'plan'
-    and lower(btrim(v_category)) not in ('plan', 'learning', 'habit', 'practice', 'goal') then
+  v_metadata := coalesce(v_metadata, '{}'::jsonb);
+  if jsonb_typeof(v_metadata -> 'schedule_config') is distinct from 'object'
+    and lower(btrim(v_category)) not in ('plan', 'learning', 'habit', 'practice') then
     raise exception using errcode = '22023', message = 'Plan status can only be changed for a plan entry.';
   end if;
 
-  v_metadata := coalesce(v_metadata, '{}'::jsonb);
   v_current_status := case
     when v_metadata ->> 'plan_status' in ('paused', 'completed') then v_metadata ->> 'plan_status'
     else 'active'

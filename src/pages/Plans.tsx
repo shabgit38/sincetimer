@@ -316,7 +316,7 @@ export default function Plans() {
           <p className="text-sm text-stone-500 dark:text-stone-400">Track repeated learning, habits, and practice sessions.</p>
         </div>
         <Link
-          to="/add?category=goal"
+          to="/add?category=Learning"
           className="inline-flex h-10 items-center justify-center rounded-lg bg-stone-100 px-4 text-sm font-medium text-stone-950 transition hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 dark:bg-stone-100 dark:text-stone-950 dark:hover:bg-white"
         >
           Add Goal
