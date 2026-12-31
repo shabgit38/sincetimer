@@ -1820,8 +1820,6 @@ export default function Dashboard({ searchQuery = "" }: DashboardProps) {
       }];
     });
   }, [entries, retentionWarnings]);
-  const overdueRetentionCount = retentionWarnings.filter((warning) => warning.daysUntilDeletion < 0).length;
-  const upcomingRetentionCount = retentionWarnings.length - overdueRetentionCount;
 
   const entryGroups = useMemo<EntryGroup[]>(() => {
     const favorites: Entry[] = [];
@@ -2048,49 +2046,36 @@ export default function Dashboard({ searchQuery = "" }: DashboardProps) {
       </div>
 
       <div className="min-w-0">
-        {retentionWarnings.length > 0 ? (
-          <section className="mb-6 rounded-2xl border border-amber-300 bg-amber-50 p-4 shadow-sm dark:border-amber-400/30 dark:bg-amber-950/20">
-            <h2 className="text-sm font-semibold text-amber-900 dark:text-amber-200">History deletion approaching</h2>
-            {upcomingRetentionCount > 0 ? (
-              <p className="mt-1 text-sm text-amber-800 dark:text-amber-300">
-                {upcomingRetentionCount === 1
-                  ? "1 logged history record will be deleted within the next 3 days unless its entry keeps history forever."
-                  : `${upcomingRetentionCount} logged history records will be deleted within the next 3 days unless their entries keep history forever.`}
-              </p>
-            ) : null}
-            {overdueRetentionCount > 0 ? (
-              <p className="mt-1 text-sm text-amber-800 dark:text-amber-300">
-                {overdueRetentionCount === 1
-                  ? "1 logged history record is past retention and will be deleted at the next cleanup unless its entry keeps history forever."
-                  : `${overdueRetentionCount} logged history records are past retention and will be deleted at the next cleanup unless their entries keep history forever.`}
-              </p>
-            ) : null}
-            <ul className="mt-3 max-h-60 divide-y divide-amber-300/60 overflow-y-auto dark:divide-amber-400/20">
+        {retentionWarningGroups.length > 0 ? (
+          <section
+            aria-label="History deletion approaching"
+            className="mb-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-1 shadow-sm dark:border-amber-400/30 dark:bg-amber-950/20"
+          >
+            <ul className="max-h-60 divide-y divide-amber-300/60 overflow-y-auto dark:divide-amber-400/20">
               {retentionWarningGroups.map(({ entry, upcoming, overdueCount }) => (
-                <li key={entry.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 py-2">
-                  <div className="min-w-0 flex-1">
+                <li key={entry.id} className="flex items-center justify-between gap-3 py-1">
+                  <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3 text-xs text-amber-800 dark:text-amber-300">
                     <Link
                       to={`/entry/${entry.id}`}
                       className="break-words text-sm font-medium text-amber-900 underline-offset-2 hover:underline dark:text-amber-100"
                     >
                       {entry.title}
                     </Link>
-                    <ul className="mt-0.5 text-xs text-amber-800 dark:text-amber-300">
-                      {overdueCount > 0 ? (
-                        <li>
-                          {overdueCount} {overdueCount === 1 ? "record" : "records"} · {formatDeletionCountdown(-1)}
-                        </li>
-                      ) : null}
-                      {upcoming.map((warning) => (
-                        <li key={warning.id}>
-                          Logged {formatCompletedDate(warning.loggedDate)} · {formatDeletionCountdown(warning.daysUntilDeletion)}
-                        </li>
-                      ))}
-                    </ul>
+                    {overdueCount > 0 ? (
+                      <span>
+                        {overdueCount} {overdueCount === 1 ? "record" : "records"} · {formatDeletionCountdown(-1)}
+                      </span>
+                    ) : null}
+                    {upcoming.map((warning) => (
+                      <span key={warning.id}>
+                        Logged {formatCompletedDate(warning.loggedDate)} · {formatDeletionCountdown(warning.daysUntilDeletion)}
+                      </span>
+                    ))}
                   </div>
                   <Button
                     size="sm"
                     variant="outline"
+                    className="shrink-0"
                     disabled={historyRetentionSavingIds.has(entry.id)}
                     onClick={() => void handleSetHistoryRetention(entry, "forever")}
                     aria-label={`Keep history forever for ${entry.title}`}

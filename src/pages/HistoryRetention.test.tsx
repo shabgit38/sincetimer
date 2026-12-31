@@ -104,14 +104,15 @@ describe("expiring history", () => {
     );
 
     expect(await screen.findByRole("link", { name: "Yoga" })).toHaveAttribute("href", "/entry/yoga");
-    expect(screen.getByText(/Deletes in 2 days/)).toBeInTheDocument();
+    expect(screen.getByText("Logged Jul 2, 2026 · Deletes in 2 days")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "History deletion approaching" })).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Keep history forever for Yoga" }));
 
     expect(updateEntry).toHaveBeenCalledWith("yoga", {
       metadata: { history_retention_choice: "forever", keep_history_forever: true },
     });
-    await waitFor(() => expect(screen.queryByText("History deletion approaching")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("region", { name: "History deletion approaching" })).not.toBeInTheDocument());
   });
 
   it("shows records past retention that cleanup has not removed", async () => {
@@ -127,8 +128,6 @@ describe("expiring history", () => {
     );
 
     expect(await screen.findByText("2 records · Past retention, will be deleted at next cleanup")).toBeInTheDocument();
-    expect(screen.getByText(/^2 logged history records are past retention/)).toBeInTheDocument();
-    expect(screen.queryByText(/within the next 3 days/)).not.toBeInTheDocument();
   });
 
   it("does not warn until a retention period is chosen", async () => {
@@ -144,7 +143,7 @@ describe("expiring history", () => {
 
     expect(await screen.findByText("3 events kept until you choose a retention period in Settings.")).toBeInTheDocument();
     expect(await screen.findByText("Unscheduled")).toBeInTheDocument();
-    expect(screen.queryByText("History deletion approaching")).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "History deletion approaching" })).not.toBeInTheDocument();
     expect(screen.queryByText(/^Deletes /)).not.toBeInTheDocument();
   });
 
