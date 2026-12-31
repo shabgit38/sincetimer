@@ -27,6 +27,26 @@ export function addCalendarMonths(value: string | Date, months: number): Date {
   return target;
 }
 
+export function formatDeletionCountdown(daysUntilDeletion: number): string {
+  if (daysUntilDeletion < 0) return "Past retention, will be deleted at next cleanup";
+  if (daysUntilDeletion === 0) return "Deletes today";
+  if (daysUntilDeletion === 1) return "Deletes tomorrow";
+  return `Deletes in ${daysUntilDeletion} days`;
+}
+
+export function groupRetentionWarningsByEntry(
+  warnings: HistoryRetentionWarning[]
+): Array<{ entryId: string; warnings: HistoryRetentionWarning[] }> {
+  const groups = new Map<string, HistoryRetentionWarning[]>();
+  [...warnings]
+    .sort((a, b) => new Date(a.deletionDate).getTime() - new Date(b.deletionDate).getTime())
+    .forEach((warning) => {
+      groups.set(warning.entryId, [...(groups.get(warning.entryId) ?? []), warning]);
+    });
+  return [...groups].map(([entryId, entryWarnings]) => ({ entryId, warnings: entryWarnings }));
+}
+
+// Includes records already past retention (negative daysUntilDeletion) that cleanup has not removed yet.
 export function getHistoryRetentionWarnings(
   records: HistoryRetentionRecord[],
   protectedEntryIds: Set<string>,
@@ -50,7 +70,7 @@ export function getHistoryRetentionWarnings(
     const deletionDay = new Date(deletionDate);
     deletionDay.setHours(0, 0, 0, 0);
     const daysUntilDeletion = Math.ceil((deletionDay.getTime() - today.getTime()) / 86_400_000);
-    if (daysUntilDeletion < 0 || daysUntilDeletion > warningDays) return [];
+    if (daysUntilDeletion > warningDays) return [];
 
     return [{
       id: record.id,

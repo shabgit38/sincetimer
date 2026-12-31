@@ -12,6 +12,7 @@ import {
   getSubscriptionRenewalType,
 } from "@/lib/subscriptions";
 import { computeTimeSummary, formatYearMonthDayDuration, formatYearMonthDaySpan } from "@/lib/timeUtils";
+import { formatDeletionCountdown, getHistoryRetentionWarnings } from "@/lib/historyRetention";
 import { getListItems, sortListItems } from "@/lib/listItems";
 import { getNextRecurrenceDate, getRoutineRecurrenceConfig } from "@/lib/recurrence";
 import { getTaskStatus, isTaskEntry, type TaskStatus } from "@/lib/taskStatus";
@@ -266,6 +267,16 @@ export default function EntryDetail() {
 
     return events.sort((a, b) => new Date(b.loggedDate).getTime() - new Date(a.loggedDate).getTime());
   }, [entry, history]);
+
+  const daysUntilDeletionByHistoryId = useMemo(() => {
+    const protectedEntryIds = new Set(entry?.metadata.keep_history_forever === true ? [entry.id] : []);
+    return new Map(
+      getHistoryRetentionWarnings(history, protectedEntryIds, historyMonths).map((warning) => [
+        warning.id,
+        warning.daysUntilDeletion,
+      ])
+    );
+  }, [entry, history, historyMonths]);
 
   const handleLogAgain = async () => {
     if (!entry || !entryId) return;
@@ -998,7 +1009,8 @@ export default function EntryDetail() {
           <div>
             <h3 className="text-lg font-semibold">History</h3>
             <p className="text-sm text-stone-500">
-              {historyEvents.length} event{historyEvents.length === 1 ? "" : "s"} kept for {historyMonths} months.
+              {historyEvents.length} event{historyEvents.length === 1 ? "" : "s"} kept{" "}
+              {keepHistoryForever ? "forever" : `for ${historyMonths} month${historyMonths === 1 ? "" : "s"}`}.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -1032,10 +1044,16 @@ export default function EntryDetail() {
               No history yet. Log again to add a record.
             </div>
           ) : (
-            historyEvents.map((record) => (
+            historyEvents.map((record) => {
+              const daysUntilDeletion = daysUntilDeletionByHistoryId.get(record.id);
+              return (
               <div
                 key={record.id}
-                className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200 bg-stone-50/60 px-3 py-2 last:border-b-0 dark:border-white/10 dark:bg-white/[0.03]"
+                className={`flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2 last:border-b-0 ${
+                  daysUntilDeletion !== undefined
+                    ? "border-amber-300 bg-amber-50 dark:border-amber-400/30 dark:bg-amber-950/30"
+                    : "border-stone-200 bg-stone-50/60 dark:border-white/10 dark:bg-white/[0.03]"
+                }`}
               >
                 {editingHistoryId === record.historyId && record.historyId ? (
                   <div className={`grid flex-1 gap-2 md:items-center ${isSubscription ? "md:grid-cols-[10rem_7rem_minmax(0,1fr)_auto]" : "md:grid-cols-[10rem_minmax(0,1fr)_auto]"}`}>
@@ -1098,6 +1116,11 @@ export default function EntryDetail() {
                         <p className="text-xs text-stone-500 dark:text-stone-400">
                           {formatYearMonthDayDuration(record.loggedDate)}
                         </p>
+                        {daysUntilDeletion !== undefined ? (
+                          <span className="rounded-full border border-amber-300 px-2 py-0.5 text-xs font-medium text-amber-800 dark:border-amber-400/40 dark:text-amber-200">
+                            {formatDeletionCountdown(daysUntilDeletion)}
+                          </span>
+                        ) : null}
                         {isSubscription ? (
                           <p className="text-xs font-medium text-stone-700 dark:text-stone-300">
                             <span className="text-stone-400 dark:text-stone-500">
@@ -1140,7 +1163,8 @@ export default function EntryDetail() {
                   </>
                 )}
               </div>
-            ))
+              );
+            })
           )}
         </div>
       </div>
