@@ -129,6 +129,25 @@ describe("dashboard badges", () => {
     expect(screen.queryByLabelText(/Set history retention/)).not.toBeInTheDocument();
   });
 
+  it("badges only the reading items that are in progress", async () => {
+    const reading = (id: string, metadata: Record<string, unknown>) => makeEntry(id, { category: "Reading", metadata });
+    renderDashboard([
+      reading("Long", { reading_status: "reading", reading_started_date: "2026-09-20" }),
+      reading("Fresh", { reading_status: "reading", reading_started_date: "2026-12-31" }),
+      reading("Undated", { reading_status: "reading" }),
+      reading("Unread", {}),
+      reading("Finished", { reading_status: "done" }),
+    ]);
+
+    const badgeIn = async (title: string) =>
+      (await screen.findByRole("heading", { name: title })).closest("li")?.querySelector("span.rounded-full")?.textContent;
+    expect(await badgeIn("Long")).toBe("102 days since reading");
+    expect(await badgeIn("Fresh")).toBe("Started today");
+    expect(await badgeIn("Undated")).toBe("Reading");
+    expect(await badgeIn("Unread")).toBeUndefined();
+    expect(screen.queryByRole("heading", { name: "Finished" })).not.toBeInTheDocument();
+  });
+
   it("uses amber only for items due today", async () => {
     renderDashboard([
       makeEntry("Now", { next_due_date: "2026-12-31T12:00:00.000Z" }),

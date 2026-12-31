@@ -427,14 +427,10 @@ function getDaysSinceReading(entry: Entry) {
   return Number.isFinite(days) ? Math.max(0, days) : null;
 }
 
-function getReadingStatusChipClass(status: string) {
-  if (status === "done") {
-    return "border border-emerald-300 bg-emerald-100 text-emerald-900 dark:border-emerald-300/70 dark:bg-emerald-300 dark:text-emerald-950";
-  }
-  if (status === "reading") {
-    return "border border-sky-300 bg-sky-100 text-sky-900 dark:border-sky-300/70 dark:bg-sky-300 dark:text-sky-950";
-  }
-  return "border border-stone-300 bg-stone-100 text-stone-800 dark:border-white/20 dark:bg-white/[0.12] dark:text-stone-100";
+function getReadingBadgeLabel(daysSinceReading: number | null) {
+  if (daysSinceReading === null) return "Reading";
+  if (daysSinceReading === 0) return "Started today";
+  return `${daysSinceReading} ${daysSinceReading === 1 ? "day" : "days"} since reading`;
 }
 
 function getDashboardEntryDueDate(entry: Entry, planSessionsByEntryId: Map<string, PlanSession[]>) {
@@ -962,21 +958,13 @@ function ReadingDashboardListItem({
           </a>
         ) : null}
       </div>
-      <div className="mt-2 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5">
-          {daysSinceReading !== null ? (
-            <span
-              className="inline-flex h-7 items-center rounded-full bg-sky-50 px-2 text-[11px] font-medium text-sky-800 dark:bg-sky-300/10 dark:text-sky-100"
-              title={`${daysSinceReading} ${daysSinceReading === 1 ? "day" : "days"} since reading`}
-            >
-              {daysSinceReading} {daysSinceReading === 1 ? "day" : "days"}
-            </span>
-          ) : null}
-          <span className={`inline-flex h-7 items-center rounded-full px-2 text-[11px] font-medium ${getReadingStatusChipClass(status)}`}>
-            {status === "reading" ? "Reading" : status === "done" ? "Done" : "To read"}
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        {status === "reading" ? (
+          <span className="inline-flex h-7 items-center whitespace-nowrap rounded-full border border-sky-300 bg-sky-100 px-2 text-[11px] font-medium text-sky-900 dark:border-sky-300/70 dark:bg-sky-300 dark:text-sky-950">
+            {getReadingBadgeLabel(daysSinceReading)}
           </span>
-        </div>
-        <div className="flex items-center gap-1.5">
+        ) : null}
+        <div className="ml-auto flex items-center gap-1.5">
           <button
             type="button"
             className={`grid h-8 w-8 place-items-center rounded-lg border transition ${isFavorite ? "border-amber-300 bg-amber-50 text-amber-600 dark:border-amber-300/50 dark:bg-amber-300/10 dark:text-amber-200" : "border-stone-300 text-stone-500 hover:border-amber-300 hover:text-amber-600 dark:border-white/20 dark:text-stone-400 dark:hover:border-amber-300/50 dark:hover:text-amber-200"}`}
