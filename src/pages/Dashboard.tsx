@@ -1603,53 +1603,10 @@ export default function Dashboard({ searchQuery = "" }: DashboardProps) {
     return grouped;
   }, [planSessions]);
 
+  // Only scheduled goal sessions count towards the week; other items just show their due status.
   const weeklyActivities = useMemo<WeeklyActivity[]>(() => {
     const entriesById = new Map(entries.map((entry) => [entry.id, entry]));
-    const historyCountByEntryId = new Map<string, number>();
     const activities: WeeklyActivity[] = [];
-    const addedEntryDates = new Set<string>();
-    const localDateKey = (value: string) => {
-      const date = new Date(value);
-      if (Number.isNaN(date.getTime())) return "";
-      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-    };
-
-    historyRecords.forEach((record) => {
-      historyCountByEntryId.set(record.entry_id, (historyCountByEntryId.get(record.entry_id) ?? 0) + 1);
-      const entry = entriesById.get(record.entry_id);
-      if (!entry || !isDateWithinCurrentWeek(record.logged_date, currentWeekWindow)) return;
-
-      const dateKey = localDateKey(record.logged_date);
-      addedEntryDates.add(`${record.entry_id}:${dateKey}`);
-      activities.push({
-        entryId: entry.id,
-        date: record.logged_date,
-        status: "done",
-      });
-    });
-
-    entries.forEach((entry) => {
-      if (isPlanEntry(entry)) return;
-      const completedCount = entry.metadata.completed_count;
-      const historyCount = historyCountByEntryId.get(entry.id) ?? 0;
-      const entryDateKey = localDateKey(entry.entry_date);
-      if (
-        typeof completedCount !== "number" ||
-        completedCount <= historyCount ||
-        !isDateWithinCurrentWeek(entry.entry_date, currentWeekWindow) ||
-        addedEntryDates.has(`${entry.id}:${entryDateKey}`)
-      ) {
-        return;
-      }
-
-      addedEntryDates.add(`${entry.id}:${entryDateKey}`);
-      activities.push({
-        entryId: entry.id,
-        date: entry.entry_date,
-        status: "done",
-      });
-    });
-
     planSessions.forEach((session) => {
       if (session.status === "scheduled") {
         if (!isDateWithinCurrentWeek(session.session_date, currentWeekWindow)) return;
@@ -1682,21 +1639,8 @@ export default function Dashboard({ searchQuery = "" }: DashboardProps) {
       });
     });
 
-    entries.forEach((entry) => {
-      if (isPlanEntry(entry) || isEntryPaused(entry.metadata) || !entry.next_due_date) return;
-      if (!isDateWithinCurrentWeek(entry.next_due_date, currentWeekWindow)) return;
-      const dueDateKey = localDateKey(entry.next_due_date);
-      if (addedEntryDates.has(`${entry.id}:${dueDateKey}`)) return;
-
-      activities.push({
-        entryId: entry.id,
-        date: entry.next_due_date,
-        status: "due",
-      });
-    });
-
     return activities.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-  }, [entries, historyRecords, planSessions, currentWeekWindow]);
+  }, [entries, planSessions, currentWeekWindow]);
 
   const weeklyItemCountsByEntryId = useMemo(
     () => getWeeklyItemCounts(weeklyActivities, currentWeekWindow, reviewDate),

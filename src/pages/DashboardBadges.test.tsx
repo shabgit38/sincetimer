@@ -123,6 +123,7 @@ describe("dashboard badges", () => {
     ]);
 
     expect(await screen.findByText("1 day overdue")).toBeInTheDocument();
+    expect(screen.queryByText(/this week$/)).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Resting" })).toBeInTheDocument();
     expect(screen.getAllByText("Paused")).toHaveLength(1);
     expect(screen.queryByLabelText(/Set history retention/)).not.toBeInTheDocument();
