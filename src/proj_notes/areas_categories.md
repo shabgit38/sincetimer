@@ -54,8 +54,9 @@ form and its associated tracking:
 - The entry's next due date is used for subscription reminders and due-date
   displays.
 - Payment/refill history records the log date and price/currency. Logging a
-  subscription also updates its current price; historical prices remain in the
-  log.
+  subscription does not change its entry price, which stays as entered (or
+  empty). The displayed cost and the pre-filled price for the next log come from
+  the latest logged payment, falling back to the entry price.
 - Subscriptions created before the renewal-type field existed, or without a
   valid saved type, are treated as **Fixed renewal**.
 - The **Auto Renew** setting is tracking metadata; GUIDR does not make

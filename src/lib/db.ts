@@ -1,6 +1,11 @@
 import { supabase } from './supabase';
 import { canPauseEntry, getPauseUpdates, isEntryPaused } from './entryPause';
-import { getBillingCycle, getNextSubscriptionDueDate, getSubscriptionRenewalType } from './subscriptions';
+import {
+  getBillingCycle,
+  getLatestLoggedPrice,
+  getNextSubscriptionDueDate,
+  getSubscriptionRenewalType,
+} from './subscriptions';
 import { getNextRecurrenceDate, getRoutineRecurrenceConfig, toIsoDate } from '@/lib/recurrence';
 import { createFreshListItems, formatListCycleNotes, getListItems } from '@/lib/listItems';
 import { addCalendarMonths } from '@/lib/historyRetention';
@@ -413,7 +418,7 @@ export async function logEntryAgain(
     : getCompletedCountForLog(history, nextEntryDate, shouldInsertHistory ? historyDate : undefined);
 
   const existingSubscriptionLog = isSubscription ? findHistoryForDay(history, historyDate) : null;
-  const logPrice = typeof options.price === 'number' ? options.price : isSubscription ? entry.price : null;
+  const logPrice = typeof options.price === 'number' ? options.price : isSubscription ? getLatestLoggedPrice(history) ?? entry.price : null;
   const logCurrency = typeof options.currency === 'string' ? options.currency : isSubscription ? String(entry.metadata.currency ?? '') || null : null;
   const listItems = isList ? getListItems(entry.metadata) : [];
   const historyNotes = isList ? formatListCycleNotes(listItems) : '';
@@ -438,7 +443,6 @@ export async function logEntryAgain(
     ...(isSubscription
       ? {
           ...(!isPaused ? { next_due_date: getNextDueDateForLog(entry, loggedAt) } : {}),
-          price: logPrice,
         }
       : isList
       ? {

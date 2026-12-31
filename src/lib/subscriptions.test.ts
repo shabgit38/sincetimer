@@ -1,11 +1,24 @@
 import { describe, expect, it } from "vitest";
 
-import { getNextSubscriptionDueDate, getSubscriptionRenewalType } from "@/lib/subscriptions";
+import { getLatestLoggedPrice, getNextSubscriptionDueDate, getSubscriptionRenewalType } from "@/lib/subscriptions";
 
 describe("getSubscriptionRenewalType", () => {
   it("defaults legacy and invalid values to fixed renewal", () => {
     expect(getSubscriptionRenewalType(undefined)).toBe("fixed");
     expect(getSubscriptionRenewalType("unknown")).toBe("fixed");
+  });
+});
+
+describe("getLatestLoggedPrice", () => {
+  it("uses the most recent log that has a price", () => {
+    expect(
+      getLatestLoggedPrice([
+        { logged_date: "2026-03-20T00:00:00.000Z", price: 965 },
+        { logged_date: "2026-10-03T00:00:00.000Z", price: null },
+        { logged_date: "2026-07-01T00:00:00.000Z", price: 0 },
+      ])
+    ).toBe(0);
+    expect(getLatestLoggedPrice([])).toBeNull();
   });
 });
 

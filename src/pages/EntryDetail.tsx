@@ -8,6 +8,7 @@ import { formatMoney } from "@/lib/currency";
 import { canPauseEntry, isEntryPaused } from "@/lib/entryPause";
 import {
   getBillingCycle,
+  getLatestLoggedPrice,
   getNextSubscriptionDueDate,
   getSubscriptionRenewalType,
 } from "@/lib/subscriptions";
@@ -199,11 +200,13 @@ export default function EntryDetail() {
     void load();
   }, [entryId]);
 
+  const latestPaidPrice = getLatestLoggedPrice(history) ?? entry?.price ?? null;
+
   useEffect(() => {
-    if (entry && normalizeCategory(entry.category) === "subscription" && entry.price !== null && !logPrice) {
-      setLogPrice(String(entry.price));
+    if (entry && normalizeCategory(entry.category) === "subscription" && latestPaidPrice !== null && !logPrice) {
+      setLogPrice(String(latestPaidPrice));
     }
-  }, [entry, logPrice]);
+  }, [entry, latestPaidPrice, logPrice]);
 
   const timeSummary = useMemo(() => {
     if (!entry) return null;
@@ -286,7 +289,7 @@ export default function EntryDetail() {
       return;
     }
     const isSubscriptionEntry = normalizeCategory(entry.category) === "subscription";
-    const parsedLogPrice = logPrice.trim() ? Number(logPrice) : entry.price;
+    const parsedLogPrice = logPrice.trim() ? Number(logPrice) : latestPaidPrice;
     if (isSubscriptionEntry && (parsedLogPrice === null || !Number.isFinite(parsedLogPrice) || parsedLogPrice < 0)) {
       setLogError("Enter a valid subscription price.");
       return;
@@ -311,8 +314,9 @@ export default function EntryDetail() {
       setEntry(updated);
       setHistory(historyRecords);
       setLogDate("");
-      if (updated && updated.price !== null && normalizeCategory(updated.category) === "subscription") {
-        setLogPrice(String(updated.price));
+      const nextLogPrice = getLatestLoggedPrice(historyRecords) ?? updated?.price ?? null;
+      if (updated && nextLogPrice !== null && normalizeCategory(updated.category) === "subscription") {
+        setLogPrice(String(nextLogPrice));
       }
       setLogCompleted(true);
       window.setTimeout(() => setLogCompleted(false), 1200);
@@ -341,18 +345,9 @@ export default function EntryDetail() {
 
     const isSubscriptionEntry = normalizeCategory(entry.category) === "subscription";
     const nextEntryDate = isSubscriptionEntry ? entry.entry_date : latest.toISOString();
-    const latestRecord = historyRecords
-      .filter((record) => typeof record.price === "number")
-      .sort((a, b) => new Date(b.logged_date).getTime() - new Date(a.logged_date).getTime())[0];
 
     await updateEntry(entryId, {
-      ...(isSubscriptionEntry
-        ? {
-            price: latestRecord?.price ?? entry.price,
-          }
-        : {
-            entry_date: nextEntryDate,
-          }),
+      ...(!isSubscriptionEntry ? { entry_date: nextEntryDate } : {}),
       ...(!isEntryPaused(entry.metadata) ? { next_due_date: getNextDueDateForLog(entry, latest) } : {}),
       metadata: {
         ...entry.metadata,
@@ -870,7 +865,7 @@ export default function EntryDetail() {
             <div>
               <p className="text-stone-400">Cost</p>
               <p className="mt-1 font-semibold text-stone-900">
-                {entry.price !== null ? formatMoney(entry.price, entry.metadata.currency) : "Not set"}
+                {latestPaidPrice !== null ? formatMoney(latestPaidPrice, entry.metadata.currency) : "Not set"}
               </p>
             </div>
             <div>
@@ -1009,7 +1004,10 @@ export default function EntryDetail() {
           <div>
             <h3 className="text-lg font-semibold">History</h3>
             <p className="text-sm text-stone-500">
-              {historyEvents.length} event{historyEvents.length === 1 ? "" : "s"} kept{" "}
+              {isSubscription
+                ? `${history.length} log${history.length === 1 ? "" : "s"}`
+                : `${historyEvents.length} event${historyEvents.length === 1 ? "" : "s"}`}{" "}
+              kept{" "}
               {keepHistoryForever ? "forever" : `for ${historyMonths} month${historyMonths === 1 ? "" : "s"}`}.
             </p>
           </div>
@@ -1116,6 +1114,11 @@ export default function EntryDetail() {
                         <p className="text-xs text-stone-500 dark:text-stone-400">
                           {formatYearMonthDayDuration(record.loggedDate)}
                         </p>
+                        {isSubscription && !record.historyId ? (
+                          <span className="rounded-full border border-stone-300 px-2 py-0.5 text-xs font-medium text-stone-600 dark:border-white/20 dark:text-stone-300">
+                            Start date · always kept
+                          </span>
+                        ) : null}
                         {daysUntilDeletion !== undefined ? (
                           <span className="rounded-full border border-amber-300 px-2 py-0.5 text-xs font-medium text-amber-800 dark:border-amber-400/40 dark:text-amber-200">
                             {formatDeletionCountdown(daysUntilDeletion)}

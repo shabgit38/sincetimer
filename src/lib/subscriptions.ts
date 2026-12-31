@@ -3,6 +3,15 @@ import { addMonths, addWeeks, addYears, isBefore, isValid, parseISO, startOfDay 
 export type SubscriptionBillingCycle = "weekly" | "monthly" | "quarterly" | "yearly" | "custom";
 export type SubscriptionRenewalType = "fixed" | "refill";
 
+export function getLatestLoggedPrice(history: Array<{ logged_date: string; price: number | null }>): number | null {
+  let latest: { time: number; price: number } | null = null;
+  for (const record of history) {
+    const time = new Date(record.logged_date).getTime();
+    if (typeof record.price === "number" && (!latest || time > latest.time)) latest = { time, price: record.price };
+  }
+  return latest?.price ?? null;
+}
+
 export function getBillingCycle(value: unknown): SubscriptionBillingCycle {
   if (value === "weekly" || value === "quarterly" || value === "yearly" || value === "custom") return value;
   return "monthly";

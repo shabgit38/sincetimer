@@ -5,6 +5,7 @@ import { Link, useNavigate } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/currency";
+import { getLatestLoggedPrice } from "@/lib/subscriptions";
 import { sortDashboardEntries, type DashboardSortOption } from "@/lib/dashboardSort";
 import {
   selectDashboardReadingEntries,
@@ -922,7 +923,7 @@ function CompactDashboardList({
             onToggleFavorite={() => onToggleFavorite(entry)}
             onMarkDone={() => onMarkDone(entry)}
             doneDate={doneDates[entry.id] ?? getDateInputValue()}
-            donePrice={donePrices[entry.id] ?? (entry.price !== null ? String(entry.price) : "")}
+            donePrice={donePrices[entry.id] ?? ""}
             onDoneDateChange={(date) => onDoneDateChange(entry.id, date)}
             onDonePriceChange={(price) => onDonePriceChange(entry.id, price)}
             onSetPlanSessionStatus={onSetPlanSessionStatus}
@@ -1293,6 +1294,21 @@ export default function Dashboard({ searchQuery = "" }: DashboardProps) {
   const [reviewDate, setReviewDate] = useState(() => new Date());
   const currentWeekWindow = useMemo(() => getCurrentWeekWindow(reviewDate), [reviewDate]);
 
+  const donePriceValues = useMemo(() => {
+    const historyByEntryId = new Map<string, HistoryItem[]>();
+    historyRecords.forEach((record) => {
+      const records = historyByEntryId.get(record.entry_id);
+      if (records) records.push(record);
+      else historyByEntryId.set(record.entry_id, [record]);
+    });
+    const values: Record<string, string> = {};
+    entries.filter(isSubscriptionEntry).forEach((entry) => {
+      const price = getLatestLoggedPrice(historyByEntryId.get(entry.id) ?? []) ?? entry.price;
+      if (price !== null) values[entry.id] = String(price);
+    });
+    return { ...values, ...donePrices };
+  }, [donePrices, entries, historyRecords]);
+
   const loadDashboard = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -1583,7 +1599,7 @@ export default function Dashboard({ searchQuery = "" }: DashboardProps) {
     const doneDate = doneDates[entry.id] ?? getDateInputValue();
     if (!doneDate) return;
     const isSubscription = entry.category.toLocaleLowerCase() === "subscription";
-    const rawPrice = donePrices[entry.id] ?? (entry.price !== null ? String(entry.price) : "");
+    const rawPrice = donePriceValues[entry.id] ?? "";
     const parsedPrice = rawPrice.trim() ? Number(rawPrice) : null;
     if (isSubscription && (parsedPrice === null || !Number.isFinite(parsedPrice) || parsedPrice < 0)) {
       setError("Enter a valid subscription price.");
@@ -1925,7 +1941,7 @@ export default function Dashboard({ searchQuery = "" }: DashboardProps) {
       onToggleFavorite={handleToggleFavorite}
       onMarkDone={handleMarkEntryDone}
       doneDates={doneDates}
-      donePrices={donePrices}
+      donePrices={donePriceValues}
       onDoneDateChange={handleDoneDateChange}
       onDonePriceChange={handleDonePriceChange}
       onSetPlanSessionStatus={handleSetPlanSessionStatus}
