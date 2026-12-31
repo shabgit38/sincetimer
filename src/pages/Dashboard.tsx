@@ -850,50 +850,48 @@ function CompactDashboardList({
   onToggleDoneAction: (entryId: string) => void;
   accent?: SectionTone;
 }) {
-  const shellClass = {
-    favorite: "!border-amber-400/35 bg-amber-50/80 dark:!border-amber-400/25 dark:bg-amber-200/10",
-    reading: "!border-[#ff8080]/50 bg-white/70 dark:!border-[#ffb5b2]/35 dark:bg-rose-950/10",
-    overdue: "!border-rose-400/30 bg-white/70 dark:!border-white/10 dark:bg-white/[0.04]",
-    today: "!border-emerald-400/30 bg-white/70 dark:!border-white/10 dark:bg-white/[0.04]",
-    soon: "!border-orange-400/30 bg-white/70 dark:!border-white/10 dark:bg-white/[0.04]",
-    recent: "!border-violet-400/30 bg-white/70 dark:!border-white/10 dark:bg-white/[0.04]",
-    neutral: "!border-stone-400/30 bg-white/70 dark:!border-white/10 dark:bg-white/[0.04]",
+  const listClass = {
+    favorite: "bg-amber-50/80 dark:bg-amber-200/10",
+    reading: "bg-white/70 dark:bg-rose-950/10",
+    overdue: "bg-white/70 dark:bg-white/[0.04]",
+    today: "bg-white/70 dark:bg-white/[0.04]",
+    soon: "bg-white/70 dark:bg-white/[0.04]",
+    recent: "bg-white/70 dark:bg-white/[0.04]",
+    neutral: "bg-white/70 dark:bg-white/[0.04]",
   }[accent];
 
   return (
-    <div className="p-3">
-      <ul className={`rounded-xl border px-3 py-0.5 shadow-sm ${shellClass}`}>
-        {entries.map((entry) => (
-          <CompactDashboardListItem
-            key={entry.id}
-            entry={entry}
-            planSessions={planSessionsByEntryId.get(entry.id) ?? []}
-            latestSubscriptionLogDate={latestSubscriptionLogDates[entry.id]}
-            weeklyItemCounts={weeklyItemCountsByEntryId.get(entry.id)}
-            onOpen={() => onOpen(entry)}
-            onToggleFavorite={() => onToggleFavorite(entry)}
-            onMarkDone={() => onMarkDone(entry)}
-            doneDate={doneDates[entry.id] ?? getDateInputValue()}
-            donePrice={donePrices[entry.id] ?? ""}
-            onDoneDateChange={(date) => onDoneDateChange(entry.id, date)}
-            onDonePriceChange={(price) => onDonePriceChange(entry.id, price)}
-            onSetPlanSessionStatus={onSetPlanSessionStatus}
-            onSetTaskStatus={onSetTaskStatus}
-            favoriteSaving={favoriteSavingIds.has(entry.id)}
-            entryDoneSaving={entryDoneSavingIds.has(entry.id)}
-            planSessionSaving={Boolean(
-              getNextScheduledPlanSession(planSessionsByEntryId.get(entry.id) ?? [])?.id &&
-                planSessionSavingIds.has(getNextScheduledPlanSession(planSessionsByEntryId.get(entry.id) ?? [])!.id)
-            )}
-            taskStatusSaving={taskStatusSavingIds.has(entry.id)}
-            taskStatus={getTaskStatus(entry.metadata, latestSubscriptionLogDates[entry.id])}
-            actionExpanded={expandedDoneIds.has(entry.id)}
-            onToggleAction={() => onToggleDoneAction(entry.id)}
-            accent={accent}
-          />
-        ))}
-      </ul>
-    </div>
+    <ul className={`px-4 py-1.5 ${listClass}`}>
+      {entries.map((entry) => (
+        <CompactDashboardListItem
+          key={entry.id}
+          entry={entry}
+          planSessions={planSessionsByEntryId.get(entry.id) ?? []}
+          latestSubscriptionLogDate={latestSubscriptionLogDates[entry.id]}
+          weeklyItemCounts={weeklyItemCountsByEntryId.get(entry.id)}
+          onOpen={() => onOpen(entry)}
+          onToggleFavorite={() => onToggleFavorite(entry)}
+          onMarkDone={() => onMarkDone(entry)}
+          doneDate={doneDates[entry.id] ?? getDateInputValue()}
+          donePrice={donePrices[entry.id] ?? ""}
+          onDoneDateChange={(date) => onDoneDateChange(entry.id, date)}
+          onDonePriceChange={(price) => onDonePriceChange(entry.id, price)}
+          onSetPlanSessionStatus={onSetPlanSessionStatus}
+          onSetTaskStatus={onSetTaskStatus}
+          favoriteSaving={favoriteSavingIds.has(entry.id)}
+          entryDoneSaving={entryDoneSavingIds.has(entry.id)}
+          planSessionSaving={Boolean(
+            getNextScheduledPlanSession(planSessionsByEntryId.get(entry.id) ?? [])?.id &&
+              planSessionSavingIds.has(getNextScheduledPlanSession(planSessionsByEntryId.get(entry.id) ?? [])!.id)
+          )}
+          taskStatusSaving={taskStatusSavingIds.has(entry.id)}
+          taskStatus={getTaskStatus(entry.metadata, latestSubscriptionLogDates[entry.id])}
+          actionExpanded={expandedDoneIds.has(entry.id)}
+          onToggleAction={() => onToggleDoneAction(entry.id)}
+          accent={accent}
+        />
+      ))}
+    </ul>
   );
 }
 
@@ -1056,11 +1054,11 @@ function ReadingDashboardRows({ entries, onOpen, onToggleFavorite, onStatusChang
   const visibleEntries = entries;
 
   return (
-    <div className="p-4">
+    <div>
       {visibleEntries.length === 0 ? (
-        <p className="py-2 text-sm text-stone-500 dark:text-stone-400">No reading items.</p>
+        <p className="px-4 py-3 text-sm text-stone-500 dark:text-stone-400">No reading items.</p>
       ) : (
-        <ul className="rounded-xl bg-white/70 px-4 py-2 dark:bg-rose-950/10">
+        <ul className="rounded-b-2xl bg-white/70 px-4 py-2 dark:bg-rose-950/10">
           {visibleEntries.map((entry) => (
             <ReadingDashboardListItem
               key={entry.id}
