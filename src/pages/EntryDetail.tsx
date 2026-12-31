@@ -156,7 +156,7 @@ export default function EntryDetail() {
 
   const [entry, setEntry] = useState<Entry | null>(null);
   const [history, setHistory] = useState<HistoryItem[]>([]);
-  const [historyMonths, setHistoryMonths] = useState(6);
+  const [historyMonths, setHistoryMonths] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [logDate, setLogDate] = useState("");
@@ -1008,7 +1008,11 @@ export default function EntryDetail() {
                 ? `${history.length} log${history.length === 1 ? "" : "s"}`
                 : `${historyEvents.length} event${historyEvents.length === 1 ? "" : "s"}`}{" "}
               kept{" "}
-              {keepHistoryForever ? "forever" : `for ${historyMonths} month${historyMonths === 1 ? "" : "s"}`}.
+              {keepHistoryForever
+                ? "forever"
+                : historyMonths === null
+                  ? "until you choose a retention period in Settings"
+                  : `for ${historyMonths} month${historyMonths === 1 ? "" : "s"}`}.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">

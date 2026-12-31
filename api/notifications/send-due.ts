@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import webpush from 'web-push';
 import { APP_NAME } from '../../src/lib/appName';
+import { cleanUpExpiredHistory, type HistoryCleanupResult } from '../../src/lib/historyCleanup';
 
 type PushSubscriptionRecord = {
   id: string;
@@ -121,20 +122,6 @@ function getReadingDigestKey(parts: ReturnType<typeof getLocalParts>) {
   return getReminderKeyTimestamp(getLocalDateKey(parts), '05:00');
 }
 
-function addCalendarMonths(dateValue: string, months: number) {
-  const date = new Date(dateValue);
-  if (!Number.isFinite(date.getTime()) || months <= 0) return null;
-  const target = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + months, 1));
-  const lastDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
-  target.setUTCDate(Math.min(date.getUTCDate(), lastDay));
-  target.setUTCHours(date.getUTCHours(), date.getUTCMinutes(), date.getUTCSeconds(), date.getMilliseconds());
-  return target;
-}
-
-function getUtcDateKey(date: Date) {
-  return date.toISOString().slice(0, 10);
-}
-
 export function shouldSendReminder(entry: ReminderEntry, timezone: string, now = new Date()) {
   const reminderBeforeDays = getReminderBeforeDays(entry.metadata);
   const reminderDate = getReminderDate(entry.next_due_date, reminderBeforeDays);
@@ -160,14 +147,33 @@ export default async function handler(request: VercelRequest, response: VercelRe
       return;
     }
 
-    if (!supabaseUrl || !serviceRoleKey || !vapidPublicKey || !vapidPrivateKey) {
+    if (!supabaseUrl || !serviceRoleKey) {
       response.status(500).json({ error: 'Missing notification server environment variables.' });
+      return;
+    }
+
+    const supabase = createClient(supabaseUrl, serviceRoleKey);
+
+    // Runs before the push checks so it does not depend on anyone having notifications on.
+    let retentionWarningsByUser: HistoryCleanupResult['warningsByUser'] = new Map();
+    const historyCleanup = { deleted: 0, failed: false };
+    try {
+      const result = await cleanUpExpiredHistory(supabase);
+      retentionWarningsByUser = result.warningsByUser;
+      historyCleanup.deleted = result.deleted;
+    } catch (cleanupError) {
+      historyCleanup.failed = true;
+      console.error('History cleanup failed', cleanupError);
+    }
+    console.info('History cleanup summary', historyCleanup);
+
+    if (!vapidPublicKey || !vapidPrivateKey) {
+      response.status(500).json({ error: 'Missing notification server environment variables.', historyCleanup });
       return;
     }
 
     webpush.setVapidDetails(vapidSubject, vapidPublicKey, vapidPrivateKey);
 
-    const supabase = createClient(supabaseUrl, serviceRoleKey);
     const { data: subscriptions, error: subscriptionError } = await supabase
       .from('push_subscriptions')
       .select('id, user_id, endpoint, subscription, timezone');
@@ -191,7 +197,7 @@ export default async function handler(request: VercelRequest, response: VercelRe
     };
     if (activeSubscriptions.length === 0) {
       console.info('Reading digest summary', readingDigest);
-      response.status(200).json({ checked: 0, sent: 0, readingEntries: 0, readingDigest });
+      response.status(200).json({ checked: 0, sent: 0, readingEntries: 0, readingDigest, historyCleanup });
       return;
     }
 
@@ -212,72 +218,15 @@ export default async function handler(request: VercelRequest, response: VercelRe
     let skipped = 0;
     const reminderEntries = (entries ?? []) as ReminderEntry[];
 
-    const { data: retentionSettings, error: retentionSettingsError } = await supabase
-      .from('settings')
-      .select('user_id, value')
-      .eq('key', 'history_months')
-      .in('user_id', userIds);
-    if (retentionSettingsError) throw retentionSettingsError;
-
-    const { data: retentionEntries, error: retentionEntriesError } = await supabase
-      .from('entries')
-      .select('id, user_id, metadata')
-      .in('user_id', userIds);
-    if (retentionEntriesError) throw retentionEntriesError;
-
-    const { data: retentionLogs, error: retentionLogsError } = await supabase
+    const { data: loggedEntries, error: loggedEntriesError } = await supabase
       .from('entry_logs')
-      .select('id, entry_id, user_id, logged_date')
+      .select('entry_id')
       .in('user_id', userIds);
-    if (retentionLogsError) throw retentionLogsError;
+    if (loggedEntriesError) throw loggedEntriesError;
 
     const loggedTaskEntryIds = new Set(
-      ((retentionLogs ?? []) as Array<{ entry_id: string }>).map((log) => log.entry_id)
+      ((loggedEntries ?? []) as Array<{ entry_id: string }>).map((log) => log.entry_id)
     );
-    const retentionSettingsByUser = new Map(
-      ((retentionSettings ?? []) as Array<{ user_id: string; value: number }>).map((setting) => [setting.user_id, setting.value])
-    );
-    const entriesByUser = (retentionEntries ?? []) as Array<{ id: string; user_id: string; metadata: Record<string, unknown> }>;
-    const protectedEntryIds = new Set(
-      entriesByUser
-        .filter((entry) => entry.metadata?.keep_history_forever === true)
-        .map((entry) => entry.id)
-    );
-    const expiredLogIds: string[] = [];
-    const retentionWarningsByUser = new Map<string, Array<{ entryId: string; deletionDate: string; days: number }>>();
-    const now = new Date();
-    const today = new Date(now);
-    today.setUTCHours(0, 0, 0, 0);
-
-    for (const log of (retentionLogs ?? []) as Array<{ id: string; entry_id: string; user_id: string; logged_date: string }>) {
-      if (protectedEntryIds.has(log.entry_id)) continue;
-      const months = retentionSettingsByUser.get(log.user_id) ?? 6;
-      const deletionDate = addCalendarMonths(log.logged_date, months);
-      if (!deletionDate) continue;
-      const deletionDay = new Date(deletionDate);
-      deletionDay.setUTCHours(0, 0, 0, 0);
-      const daysUntilDeletion = Math.ceil((deletionDay.getTime() - today.getTime()) / 86_400_000);
-
-      if (deletionDay < today) {
-        expiredLogIds.push(log.id);
-      } else if (daysUntilDeletion >= 0 && daysUntilDeletion <= 3) {
-        const warnings = retentionWarningsByUser.get(log.user_id) ?? [];
-        warnings.push({
-          entryId: log.entry_id,
-          deletionDate: getUtcDateKey(deletionDate),
-          days: daysUntilDeletion,
-        });
-        retentionWarningsByUser.set(log.user_id, warnings);
-      }
-    }
-
-    if (expiredLogIds.length > 0) {
-      const { error: retentionDeleteError } = await supabase
-        .from('entry_logs')
-        .delete()
-        .in('id', expiredLogIds);
-      if (retentionDeleteError) throw retentionDeleteError;
-    }
 
     const { data: readingEntries, error: readingError } = await supabase
       .from('entries')
@@ -500,6 +449,7 @@ export default async function handler(request: VercelRequest, response: VercelRe
       sent,
       skipped,
       readingDigest,
+      historyCleanup,
     });
   } catch (error) {
     console.error(error);

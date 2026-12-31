@@ -27,7 +27,8 @@ const retentionOptions = [1, 3, 6, 12];
 export default function SettingsPage() {
   const pushSupport = getPushSupport();
   const importInputRef = useRef<HTMLInputElement | null>(null);
-  const [historyMonths, setHistoryMonths] = useState(6);
+  // undefined while loading, null when no period has been chosen
+  const [historyMonths, setHistoryMonths] = useState<number | null | undefined>(undefined);
   const [permission, setPermission] = useState(getNotificationPermission());
   const [pushEnabled, setPushEnabled] = useState(false);
   const [restoreMode, setRestoreMode] = useState<RestoreMode>('merge');
@@ -216,7 +217,9 @@ export default function SettingsPage() {
           <div className="min-w-0 flex-1">
             <h3 className="text-lg font-semibold text-stone-900 dark:text-stone-50">History retention</h3>
             <p className="mt-1 text-sm text-stone-500 dark:text-stone-400">
-              Keep logged history for the selected number of months.
+              {historyMonths === null
+                ? 'Your history is kept indefinitely until you choose a period. Choosing one deletes older logs, except on entries set to keep history forever.'
+                : 'Keep logged history for the selected number of months.'}
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
               {retentionOptions.map((months) => (

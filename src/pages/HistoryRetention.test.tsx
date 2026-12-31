@@ -8,7 +8,14 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 
 import Dashboard from "./Dashboard";
 import EntryDetail from "./EntryDetail";
-import { getAllEntries, getEntryById, getHistoryForEntries, getHistoryForEntry, updateEntry } from "@/lib/db";
+import {
+  getAllEntries,
+  getEntryById,
+  getHistoryForEntries,
+  getHistoryForEntry,
+  getHistoryMonths,
+  updateEntry,
+} from "@/lib/db";
 import type { Entry, HistoryItem } from "@/types/entry";
 
 vi.mock("@/lib/db", () => ({
@@ -20,7 +27,7 @@ vi.mock("@/lib/db", () => ({
   getEntryById: vi.fn(),
   getHistoryForEntries: vi.fn(),
   getHistoryForEntry: vi.fn(),
-  getHistoryMonths: vi.fn().mockResolvedValue(6),
+  getHistoryMonths: vi.fn(),
   insertArea: vi.fn(),
   insertCategory: vi.fn(),
   logEntryAgain: vi.fn(),
@@ -79,6 +86,7 @@ beforeEach(() => {
   vi.mocked(getEntryById).mockResolvedValue(entry);
   vi.mocked(getHistoryForEntries).mockResolvedValue(history);
   vi.mocked(getHistoryForEntry).mockResolvedValue(history);
+  vi.mocked(getHistoryMonths).mockResolvedValue(6);
   vi.mocked(updateEntry).mockResolvedValue(undefined);
 });
 
@@ -121,6 +129,23 @@ describe("expiring history", () => {
     expect(await screen.findByText("2 records · Past retention, will be deleted at next cleanup")).toBeInTheDocument();
     expect(screen.getByText(/^2 logged history records are past retention/)).toBeInTheDocument();
     expect(screen.queryByText(/within the next 3 days/)).not.toBeInTheDocument();
+  });
+
+  it("does not warn until a retention period is chosen", async () => {
+    vi.mocked(getHistoryMonths).mockResolvedValue(null);
+    render(
+      <MemoryRouter initialEntries={["/entry/yoga"]}>
+        <Dashboard />
+        <Routes>
+          <Route path="/entry/:id" element={<EntryDetail />} />
+        </Routes>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText("3 events kept until you choose a retention period in Settings.")).toBeInTheDocument();
+    expect(await screen.findByText("Unscheduled")).toBeInTheDocument();
+    expect(screen.queryByText("History deletion approaching")).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Deletes /)).not.toBeInTheDocument();
   });
 
   it("marks only the expiring record on the entry page", async () => {

@@ -50,11 +50,11 @@ export function groupRetentionWarningsByEntry(
 export function getHistoryRetentionWarnings(
   records: HistoryRetentionRecord[],
   protectedEntryIds: Set<string>,
-  months: number,
+  months: number | null,
   now: Date = new Date(),
   warningDays = 3
 ): HistoryRetentionWarning[] {
-  if (!Number.isFinite(now.getTime()) || months <= 0) return [];
+  if (months === null || !Number.isFinite(now.getTime()) || months <= 0) return [];
 
   const today = new Date(now);
   today.setHours(0, 0, 0, 0);

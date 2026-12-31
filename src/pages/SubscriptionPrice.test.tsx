@@ -117,7 +117,7 @@ const expectEntryPriceUntouched = () => {
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-31T12:00:00.000Z") });
   store.updates = [];
-  store.tables = { entries: [{ ...entry }], entry_logs: [{ ...log }], settings: [], plan_sessions: [], areas: [], categories: [] };
+  store.tables = { entries: [{ ...entry }], entry_logs: [{ ...log }], settings: [{ user_id: "user-1", key: "history_months", value: 6 }], plan_sessions: [], areas: [], categories: [] };
 });
 
 afterEach(() => {

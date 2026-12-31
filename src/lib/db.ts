@@ -504,7 +504,8 @@ export async function pruneOldHistory(months: number): Promise<void> {
   if (settingsError) throw settingsError;
 }
 
-export async function getHistoryMonths(): Promise<number> {
+/** Returns null until the user chooses a retention period; their history is then kept indefinitely. */
+export async function getHistoryMonths(): Promise<number | null> {
   const { data, error } = await supabase
     .from('settings')
     .select('key, value')
@@ -513,7 +514,7 @@ export async function getHistoryMonths(): Promise<number> {
 
   if (error) throw error;
   const record = data as AppSetting | null;
-  return record?.value ?? 6;
+  return record?.value ?? null;
 }
 
 export async function getSavedExpenseDefaults(): Promise<ExpenseItem[] | null> {
