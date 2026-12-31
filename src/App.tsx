@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Menu, Moon, Search, Settings as SettingsIcon, Sun, X } from 'lucide-react';
-import { NavLink, Route, Routes, useLocation } from 'react-router-dom';
+import { Menu, Moon, Plus, Search, Settings as SettingsIcon, Sun, X } from 'lucide-react';
+import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import type { Session } from '@supabase/supabase-js';
 import Auth from './pages/Auth';
 import { APP_NAME } from './lib/appName';
@@ -16,6 +16,13 @@ const Reading = lazy(() => import('./pages/Reading'));
 const FinPlanner = lazy(() => import('./pages/FinPlanner'));
 const SettingsPage = lazy(() => import('./pages/Settings'));
 
+const menuLinks = [
+  { to: '/', label: 'Dashboard' },
+  { to: '/goals', label: 'Goals' },
+  { to: '/reading', label: 'Reading' },
+  { to: '/finplanner', label: 'FinPlanner' },
+];
+
 export default function App() {
   const location = useLocation();
   const [session, setSession] = useState<Session | null>(null);
@@ -25,6 +32,7 @@ export default function App() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [today, setToday] = useState(() => new Date());
   const [menuOpenLocationKey, setMenuOpenLocationKey] = useState<string | null>(null);
+  const [filterSlot, setFilterSlot] = useState<HTMLDivElement | null>(null);
   const menuOpen = menuOpenLocationKey === location.key;
 
   useEffect(() => {
@@ -101,98 +109,34 @@ export default function App() {
       <header className="sticky top-0 z-10 border-b border-stone-200 bg-white/90 backdrop-blur-xl dark:border-white/10 dark:bg-stone-950/90">
         <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-4">
           <div className="flex w-full items-center justify-between sm:w-auto sm:justify-start sm:gap-4">
-            <h1 className="text-2xl font-semibold tracking-tight text-stone-950 dark:text-stone-50">{APP_NAME}</h1>
-            {location.pathname === '/' ? (
-              <div
-                className="flex items-center gap-2 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1.5 dark:border-amber-400/20 dark:bg-amber-400/10"
-                aria-label={new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).format(today)}
+            <h1 className="text-2xl font-semibold tracking-tight text-stone-950 dark:text-stone-50">
+              <Link
+                to="/"
+                title="Go to dashboard"
+                className="rounded-md outline-none transition hover:opacity-70 focus-visible:ring-2 focus-visible:ring-stone-400"
               >
-                <time dateTime={todayDateTime} className="text-xs font-semibold text-stone-700 dark:text-stone-200">
-                  {new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }).format(today)}
-                </time>
-              </div>
-            ) : null}
+                {APP_NAME}
+              </Link>
+            </h1>
+            <div
+              className="flex items-center gap-2 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1.5 dark:border-amber-400/20 dark:bg-amber-400/10"
+              aria-label={new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).format(today)}
+            >
+              <time dateTime={todayDateTime} className="text-xs font-semibold text-stone-700 dark:text-stone-200">
+                {new Intl.DateTimeFormat(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }).format(today)}
+              </time>
+            </div>
           </div>
           <nav className="flex w-full items-center justify-between gap-1.5 border-t border-stone-200 pt-2 sm:w-auto sm:justify-start sm:gap-2 sm:border-t-0 sm:pt-0 dark:border-white/10">
-            <NavLink
-              to="/"
-              className={({ isActive }) =>
-                `rounded-full px-2.5 py-2 text-xs font-medium transition sm:px-4 sm:text-sm ${
-                  isActive
-                    ? 'bg-stone-950 text-white dark:bg-stone-100 dark:text-stone-950'
-                    : 'border border-stone-200 text-stone-500 hover:border-stone-300 hover:bg-stone-50 hover:text-stone-950 dark:border-white/10 dark:text-stone-400 dark:hover:border-white/20 dark:hover:bg-white/[0.06] dark:hover:text-stone-50'
-                }`
-              }
-            >
-              Dashboard
-            </NavLink>
-            <NavLink
+            <Link
               to="/add"
-              className={({ isActive }) =>
-                `rounded-full px-2.5 py-2 text-xs font-medium transition sm:px-4 sm:text-sm ${
-                  isActive
-                    ? 'bg-stone-950 text-white dark:bg-stone-100 dark:text-stone-950'
-                    : 'border border-stone-200 text-stone-500 hover:border-stone-300 hover:bg-stone-50 hover:text-stone-950 dark:border-white/10 dark:text-stone-400 dark:hover:border-white/20 dark:hover:bg-white/[0.06] dark:hover:text-stone-50'
-                }`
-              }
+              aria-label="Add entry"
+              title="Add entry"
+              className="inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-full bg-stone-950 px-2.5 text-sm font-medium text-white outline-none transition hover:bg-stone-800 focus-visible:ring-2 focus-visible:ring-stone-400 sm:px-4 dark:bg-stone-100 dark:text-stone-950 dark:hover:bg-white"
             >
-              Add Entry
-            </NavLink>
-            <div className="relative">
-              <Button
-                variant="ghost"
-                size="sm"
-                className="w-9 px-0"
-                aria-label="Open navigation menu"
-                aria-expanded={menuOpen}
-                onClick={() => setMenuOpenLocationKey(menuOpen ? null : location.key)}
-              >
-                <Menu className="h-4 w-4" />
-              </Button>
-              {menuOpen ? (
-                <div className="absolute right-0 top-11 z-20 grid min-w-36 gap-1 rounded-xl border border-stone-200 bg-white p-2 shadow-lg dark:border-white/10 dark:bg-stone-950">
-                  <NavLink
-                    to="/goals"
-                    onClick={() => setMenuOpenLocationKey(null)}
-                    className={({ isActive }) =>
-                      `rounded-lg px-3 py-2 text-sm font-medium transition ${
-                        isActive
-                          ? 'bg-stone-950 text-white dark:bg-stone-100 dark:text-stone-950'
-                          : 'text-stone-600 hover:bg-stone-100 hover:text-stone-950 dark:text-stone-300 dark:hover:bg-white/[0.06] dark:hover:text-stone-50'
-                      }`
-                    }
-                  >
-                    Goals
-                  </NavLink>
-                  <NavLink
-                    to="/reading"
-                    onClick={() => setMenuOpenLocationKey(null)}
-                    className={({ isActive }) =>
-                      `rounded-lg px-3 py-2 text-sm font-medium transition ${
-                        isActive
-                          ? 'bg-stone-950 text-white dark:bg-stone-100 dark:text-stone-950'
-                          : 'text-stone-600 hover:bg-stone-100 hover:text-stone-950 dark:text-stone-300 dark:hover:bg-white/[0.06] dark:hover:text-stone-50'
-                      }`
-                    }
-                  >
-                    Reading
-                  </NavLink>
-                  <NavLink
-                    to="/finplanner"
-                    onClick={() => setMenuOpenLocationKey(null)}
-                    className={({ isActive }) =>
-                      `rounded-lg px-3 py-2 text-sm font-medium transition ${
-                        isActive
-                          ? 'bg-stone-950 text-white dark:bg-stone-100 dark:text-stone-950'
-                          : 'text-stone-600 hover:bg-stone-100 hover:text-stone-950 dark:text-stone-300 dark:hover:bg-white/[0.06] dark:hover:text-stone-50'
-                      }`
-                    }
-                  >
-                    FinPlanner
-                  </NavLink>
-                </div>
-              ) : null}
-            </div>
+              <Plus className="h-4 w-4" />
+              <span className="hidden sm:inline">Add</span>
+            </Link>
             <div className="flex items-center gap-1">
               {searchOpen || searchQuery ? (
                 <div className="flex h-9 items-center gap-2 rounded-full border border-stone-200 bg-white px-3 text-stone-700 shadow-sm dark:border-white/10 dark:bg-white/[0.04] dark:text-stone-200">
@@ -227,6 +171,8 @@ export default function App() {
                 </Button>
               )}
             </div>
+            {/* The dashboard renders its filter button here. */}
+            {location.pathname === '/' ? <div ref={setFilterSlot} className="sm:relative" /> : null}
             <NavLink to="/settings" aria-label="Settings">
               {({ isActive }) => (
                 <Button
@@ -248,9 +194,50 @@ export default function App() {
             >
               {darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </Button>
-            <Button className="hidden sm:inline-flex" variant="ghost" size="sm" onClick={() => void supabase.auth.signOut()}>
-              Sign out
-            </Button>
+            <div className="relative">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="w-9 px-0"
+                aria-label="Open navigation menu"
+                aria-expanded={menuOpen}
+                onClick={() => setMenuOpenLocationKey(menuOpen ? null : location.key)}
+              >
+                <Menu className="h-4 w-4" />
+              </Button>
+              {menuOpen ? (
+                <div className="absolute right-0 top-11 z-20 grid min-w-36 gap-1 rounded-xl border border-stone-200 bg-white p-2 shadow-lg dark:border-white/10 dark:bg-stone-950">
+                  {menuLinks.map(({ to, label }) => (
+                    <NavLink
+                      key={to}
+                      to={to}
+                      onClick={() => setMenuOpenLocationKey(null)}
+                      className={({ isActive }) =>
+                        `rounded-lg px-3 py-2 text-sm font-medium transition ${
+                          isActive
+                            ? 'bg-stone-950 text-white dark:bg-stone-100 dark:text-stone-950'
+                            : 'text-stone-600 hover:bg-stone-100 hover:text-stone-950 dark:text-stone-300 dark:hover:bg-white/[0.06] dark:hover:text-stone-50'
+                        }`
+                      }
+                    >
+                      {label}
+                    </NavLink>
+                  ))}
+                  <div className="border-t border-stone-200 pt-1 dark:border-white/10">
+                    <button
+                      type="button"
+                      className="w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-stone-600 transition hover:bg-stone-100 hover:text-stone-950 dark:text-stone-300 dark:hover:bg-white/[0.06] dark:hover:text-stone-50"
+                      onClick={() => {
+                        setMenuOpenLocationKey(null);
+                        void supabase.auth.signOut();
+                      }}
+                    >
+                      Sign out
+                    </button>
+                  </div>
+                </div>
+              ) : null}
+            </div>
           </nav>
         </div>
         <QuoteRibbon />
@@ -265,7 +252,7 @@ export default function App() {
           }
         >
           <Routes>
-            <Route path="/" element={<Dashboard searchQuery={searchQuery} />} />
+            <Route path="/" element={<Dashboard searchQuery={searchQuery} filterSlot={filterSlot} />} />
             <Route path="/add" element={<AddEntry key={`${location.pathname}${location.search}`} />} />
             <Route path="/edit/:id" element={<AddEntry key={`${location.pathname}${location.search}`} />} />
             <Route path="/entry/:id" element={<EntryDetail />} />
