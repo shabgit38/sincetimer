@@ -1,6 +1,6 @@
 import { differenceInCalendarDays, parseISO } from "date-fns";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, ExternalLink, Info, MessageSquarePlus, Plus, Save as SaveIcon, Star, X } from "lucide-react";
+import { ChevronDown, ExternalLink, MessageSquarePlus, Plus, Save as SaveIcon, Star, X } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 
 import { Button } from "@/components/ui/button";
@@ -57,6 +57,8 @@ type SortOption = DashboardSortOption;
 type ManagedKind = "area" | "category";
 type ReadingStatus = "to_read" | "reading" | "done";
 type HistoryRetentionChoice = "app_default" | "forever";
+const ON_TRACK_TARGET_RATE = 80;
+
 type DashboardProps = {
   searchQuery?: string;
 };
@@ -302,42 +304,6 @@ function getSectionTone(title: string): SectionTone {
   return "neutral";
 }
 
-function HistoryRetentionControl({
-  entry,
-  saving,
-  onSave,
-}: {
-  entry: Entry;
-  saving: boolean;
-  onSave: (entry: Entry, choice: HistoryRetentionChoice) => void;
-}) {
-  const choice = entry.metadata.history_retention_choice;
-  if (
-    choice === "app_default" ||
-    choice === "forever" ||
-    entry.metadata.keep_history_forever === true
-  ) {
-    return null;
-  }
-
-  return (
-    <select
-      className="h-7 max-w-36 cursor-pointer rounded-lg border border-stone-300 bg-white px-2 text-[11px] text-stone-700 outline-none focus:border-stone-500 focus:ring-2 focus:ring-stone-200 disabled:cursor-wait disabled:opacity-70 dark:border-white/20 dark:bg-stone-900 dark:text-stone-100"
-      value=""
-      disabled={saving}
-      onChange={(event) => {
-        const selected = event.target.value;
-        if (selected === "app_default" || selected === "forever") onSave(entry, selected);
-      }}
-      aria-label={`Set history retention for ${entry.title}`}
-    >
-      <option value="" disabled>Set retention...</option>
-      <option value="app_default">Use app setting</option>
-      <option value="forever">Keep forever</option>
-    </select>
-  );
-}
-
 function getBooleanMetadata(entry: Entry, key: string) {
   return entry.metadata[key] === true;
 }
@@ -461,16 +427,6 @@ function getDaysSinceReading(entry: Entry) {
   return Number.isFinite(days) ? Math.max(0, days) : null;
 }
 
-function getReadingStatusChipClass(status: string) {
-  if (status === "done") {
-    return "border border-emerald-300 bg-emerald-100 text-emerald-900 dark:border-emerald-300/70 dark:bg-emerald-300 dark:text-emerald-950";
-  }
-  if (status === "reading") {
-    return "border border-sky-300 bg-sky-100 text-sky-900 dark:border-sky-300/70 dark:bg-sky-300 dark:text-sky-950";
-  }
-  return "border border-stone-300 bg-stone-100 text-stone-800 dark:border-white/20 dark:bg-white/[0.12] dark:text-stone-100";
-}
-
 function getDashboardEntryDueDate(entry: Entry, planSessionsByEntryId: Map<string, PlanSession[]>) {
   if (isPlanEntry(entry)) {
     if (entry.metadata.plan_status === "paused" || entry.metadata.plan_status === "completed") return null;
@@ -517,7 +473,7 @@ function getDueCopy(entry: Entry) {
   const summary = computeTimeSummary(entry.entry_date, entry.next_due_date);
   if (isPlanEntry(entry) && entry.metadata.plan_status === "paused") {
     return {
-      tone: "neutral",
+      tone: "paused",
       label: "Plan paused",
       detail: "Sessions are on hold",
       summary,
@@ -533,7 +489,7 @@ function getDueCopy(entry: Entry) {
   }
   if (isEntryPaused(entry.metadata)) {
     return {
-      tone: "neutral",
+      tone: "paused",
       label: "Paused",
       detail: "Paused",
       summary,
@@ -550,7 +506,7 @@ function getDueCopy(entry: Entry) {
   if (summary.isOverdue) {
     return {
       tone: "overdue",
-      label: `${Math.abs(summary.nextDueIn ?? 0)} days overdue`,
+      label: `${Math.abs(summary.nextDueIn ?? 0)} ${Math.abs(summary.nextDueIn ?? 0) === 1 ? "day" : "days"} overdue`,
       detail: "Needs attention",
       summary,
     };
@@ -611,13 +567,11 @@ function CompactDashboardListItem({
   onDonePriceChange,
   onSetPlanSessionStatus,
   onSetTaskStatus,
-  onSetHistoryRetention,
   favoriteSaving,
   entryDoneSaving,
   planSessionSaving,
   taskStatusSaving,
   taskStatus,
-  historyRetentionSaving,
   actionExpanded,
   onToggleAction,
   accent = "neutral",
@@ -635,13 +589,11 @@ function CompactDashboardListItem({
   onDonePriceChange: (price: string) => void;
   onSetPlanSessionStatus: (session: PlanSession, status: PlanSessionStatus, effortLevel?: PlanEffortLevel) => void;
   onSetTaskStatus: (entry: Entry, status: TaskStatus) => void;
-  onSetHistoryRetention: (entry: Entry, choice: HistoryRetentionChoice) => void;
   favoriteSaving: boolean;
   entryDoneSaving: boolean;
   planSessionSaving: boolean;
   taskStatusSaving: boolean;
   taskStatus: TaskStatus;
-  historyRetentionSaving: boolean;
   actionExpanded: boolean;
   onToggleAction: () => void;
   accent?: SectionTone;
@@ -730,7 +682,7 @@ function CompactDashboardListItem({
         </button>
 
         <div className="flex flex-wrap items-center gap-1.5 text-[11px] sm:shrink-0 sm:justify-end">
-          {!isCompletedTask && (entry.next_due_date || isPlan || isEntryPaused(entry.metadata)) ? (
+          {!isCompletedTask && due.tone !== "paused" && (entry.next_due_date || isPlan) ? (
             <span className={`rounded-xl border px-2 py-1 text-[11px] font-medium ${getToneClasses(due.tone, accent === "favorite")}`}>
               {due.label}
             </span>
@@ -738,7 +690,7 @@ function CompactDashboardListItem({
           {isPlan && planSession && canActOnPlanSession ? (
             <div className="flex flex-wrap items-center justify-end gap-1">
               <select
-                className="h-7 cursor-pointer rounded-lg border border-stone-300 bg-white px-2 py-0 text-[11px] text-stone-700 outline-none transition hover:border-stone-400 focus:border-stone-500 focus:ring-2 focus:ring-stone-200 disabled:cursor-wait disabled:opacity-70 dark:border-white/20 dark:bg-stone-900 dark:text-stone-100 dark:hover:border-white/35 dark:focus:border-stone-300 dark:focus:ring-white/10"
+                className="h-7 w-[4.75rem] cursor-pointer rounded-lg border border-stone-300 bg-white px-2 py-0 text-[11px] text-stone-700 outline-none transition hover:border-stone-400 focus:border-stone-500 focus:ring-2 focus:ring-stone-200 disabled:cursor-wait disabled:opacity-70 dark:border-white/20 dark:bg-stone-900 dark:text-stone-100 dark:hover:border-white/35 dark:focus:border-stone-300 dark:focus:ring-white/10"
                 value=""
                 disabled={planSessionSaving}
                 onChange={(event) => {
@@ -749,17 +701,10 @@ function CompactDashboardListItem({
                 aria-label={`Complete ${planSession.title} with an effort level`}
               >
                 <option value="" disabled>Done</option>
-                <option value="mvp">MVP</option>
-                <option value="normal">Normal</option>
-                <option value="deep">Deep</option>
+                <option value="mvp">MVP: 20 min</option>
+                <option value="normal">Normal: 40 min + notes</option>
+                <option value="deep">Deep: 60–90 min + problems</option>
               </select>
-              <span
-                className="grid h-7 w-7 place-items-center text-stone-500 dark:text-stone-400"
-                title="MVP: Watch 20 min · Normal: 40 min + notes · Deep: 60–90 min + problems"
-                aria-label="Effort levels: MVP means watch 20 minutes; Normal means 40 minutes plus notes; Deep means 60 to 90 minutes plus problems."
-              >
-                <Info className="h-3.5 w-3.5" />
-              </span>
             </div>
           ) : null}
           {!isTask && !isPlan && completedCount > 0 && !isPurchase && accent === "neutral" && latestCompletedDate ? (
@@ -767,18 +712,24 @@ function CompactDashboardListItem({
               Completed · {formatCompletedDate(latestCompletedDate)}
             </span>
           ) : null}
-          {weeklyItemCounts && weeklyItemCounts.scheduled > 0 ? (
-            <span className={`rounded-full px-2 py-0.5 font-medium ${
-              weeklyItemCounts.missed > 0
-                ? "bg-rose-50 text-rose-700 dark:bg-rose-400/10 dark:text-rose-200"
-                : "bg-emerald-50 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-200"
-            }`}>
+          {weeklyItemCounts && weeklyItemCounts.missed > 0 ? (
+            <span
+              className="rounded-full bg-rose-50 px-2 py-0.5 font-medium text-rose-700 dark:bg-rose-400/10 dark:text-rose-200"
+              title={`${weeklyItemCounts.missed} missed this week`}
+            >
               {weeklyItemCounts.completed}/{weeklyItemCounts.scheduled} this week
             </span>
           ) : null}
-          {isPlan && goalMetrics ? (
-            <span className="rounded-xl border border-emerald-300 bg-emerald-50 px-2 py-1 text-[11px] font-medium text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
-              {goalMetrics.completionRate}% · {goalMetrics.completed}/{goalMetrics.total}
+          {goalMetrics && goalMetrics.onTrackRate !== null ? (
+            <span
+              className={`rounded-xl border px-2 py-1 text-[11px] font-medium ${
+                goalMetrics.onTrackRate >= ON_TRACK_TARGET_RATE
+                  ? "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200"
+                  : "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-500/30 dark:bg-amber-950/30 dark:text-amber-200"
+              }`}
+              title={`${goalMetrics.completed} of ${goalMetrics.completed + goalMetrics.missed} sessions due so far done · ${goalMetrics.completed}/${goalMetrics.total} of the whole plan`}
+            >
+              {goalMetrics.onTrackRate}% on track
             </span>
           ) : null}
           {isPurchase && entry.price !== null ? (
@@ -808,11 +759,6 @@ function CompactDashboardListItem({
           <span className="rounded-full border border-transparent bg-stone-50 px-2 py-0.5 text-[10px] font-medium text-stone-500 dark:border-white/10 dark:bg-white/[0.05] dark:text-stone-400">
             {getEntryAreaCategoryLabel(entry)}
           </span>
-          <HistoryRetentionControl
-            entry={entry}
-            saving={historyRetentionSaving}
-            onSave={onSetHistoryRetention}
-          />
         </div>
       </div>
       {actionExpanded && (due.tone === "overdue" || due.tone === "today") && !isPlan && !isTask ? (
@@ -866,12 +812,10 @@ function CompactDashboardList({
   onDonePriceChange,
   onSetPlanSessionStatus,
   onSetTaskStatus,
-  onSetHistoryRetention,
   favoriteSavingIds,
   entryDoneSavingIds,
   planSessionSavingIds,
   taskStatusSavingIds,
-  historyRetentionSavingIds,
   expandedDoneIds,
   onToggleDoneAction,
   accent = "neutral",
@@ -889,12 +833,10 @@ function CompactDashboardList({
   onDonePriceChange: (entryId: string, price: string) => void;
   onSetPlanSessionStatus: (session: PlanSession, status: PlanSessionStatus, effortLevel?: PlanEffortLevel) => void;
   onSetTaskStatus: (entry: Entry, status: TaskStatus) => void;
-  onSetHistoryRetention: (entry: Entry, choice: HistoryRetentionChoice) => void;
   favoriteSavingIds: Set<string>;
   entryDoneSavingIds: Set<string>;
   planSessionSavingIds: Set<string>;
   taskStatusSavingIds: Set<string>;
-  historyRetentionSavingIds: Set<string>;
   expandedDoneIds: Set<string>;
   onToggleDoneAction: (entryId: string) => void;
   accent?: SectionTone;
@@ -928,7 +870,6 @@ function CompactDashboardList({
             onDonePriceChange={(price) => onDonePriceChange(entry.id, price)}
             onSetPlanSessionStatus={onSetPlanSessionStatus}
             onSetTaskStatus={onSetTaskStatus}
-            onSetHistoryRetention={onSetHistoryRetention}
             favoriteSaving={favoriteSavingIds.has(entry.id)}
             entryDoneSaving={entryDoneSavingIds.has(entry.id)}
             planSessionSaving={Boolean(
@@ -937,7 +878,6 @@ function CompactDashboardList({
             )}
             taskStatusSaving={taskStatusSavingIds.has(entry.id)}
             taskStatus={getTaskStatus(entry.metadata, latestSubscriptionLogDates[entry.id])}
-            historyRetentionSaving={historyRetentionSavingIds.has(entry.id)}
             actionExpanded={expandedDoneIds.has(entry.id)}
             onToggleAction={() => onToggleDoneAction(entry.id)}
             accent={accent}
@@ -954,20 +894,16 @@ function ReadingDashboardListItem({
   onToggleFavorite,
   onStatusChange,
   onSaveNotes,
-  onSetHistoryRetention,
   statusSaving,
   notesSaving,
-  historyRetentionSaving,
 }: {
   entry: Entry;
   onOpen: () => void;
   onToggleFavorite: () => void;
   onStatusChange: (entry: Entry, status: ReadingStatus) => void;
   onSaveNotes: (entry: Entry, notes: string) => Promise<void>;
-  onSetHistoryRetention: (entry: Entry, choice: HistoryRetentionChoice) => void;
   statusSaving: boolean;
   notesSaving: boolean;
-  historyRetentionSaving: boolean;
 }) {
   const url = getStringMetadata(entry, "reading_url");
   const status = getReadingStatus(entry);
@@ -1022,16 +958,12 @@ function ReadingDashboardListItem({
       <div className="mt-2 flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
           {daysSinceReading !== null ? (
-            <span
-              className="inline-flex h-7 items-center rounded-full bg-sky-50 px-2 text-[11px] font-medium text-sky-800 dark:bg-sky-300/10 dark:text-sky-100"
-              title={`${daysSinceReading} ${daysSinceReading === 1 ? "day" : "days"} since reading`}
-            >
-              {daysSinceReading} {daysSinceReading === 1 ? "day" : "days"}
+            <span className="text-xs text-stone-600 dark:text-stone-300">
+              {daysSinceReading === 0
+                ? "Started today"
+                : `Reading for ${daysSinceReading} ${daysSinceReading === 1 ? "day" : "days"}`}
             </span>
           ) : null}
-          <span className={`inline-flex h-7 items-center rounded-full px-2 text-[11px] font-medium ${getReadingStatusChipClass(status)}`}>
-            {status === "reading" ? "Reading" : status === "done" ? "Done" : "To read"}
-          </span>
         </div>
         <div className="flex items-center gap-1.5">
           <button
@@ -1052,23 +984,19 @@ function ReadingDashboardListItem({
           >
             <MessageSquarePlus className="h-4 w-4" />
           </button>
-          {status !== "done" ? (
-            <select
-              className="h-8 cursor-pointer rounded-lg border border-stone-300 bg-white px-2 py-0 text-xs text-stone-700 outline-none transition hover:border-stone-400 focus:border-stone-500 focus:ring-2 focus:ring-stone-200 disabled:cursor-wait disabled:opacity-70 dark:border-white/20 dark:bg-stone-900 dark:text-stone-100 dark:hover:border-white/35 dark:focus:border-stone-300 dark:focus:ring-white/10"
-              value=""
-              disabled={statusSaving}
-              onChange={(event) => {
-                if (event.target.value) onStatusChange(entry, event.target.value as ReadingStatus);
-              }}
-              aria-label={`Update reading status for ${entry.title}`}
-            >
-              <option value="" disabled>Update status</option>
-              <option value="to_read">To read</option>
-              <option value="reading">Reading</option>
-              <option value="done">Done</option>
-            </select>
-          ) : null}
-          <HistoryRetentionControl entry={entry} saving={historyRetentionSaving} onSave={onSetHistoryRetention} />
+          <select
+            className="h-8 cursor-pointer rounded-lg border border-stone-300 bg-white px-2 py-0 text-xs text-stone-700 outline-none transition hover:border-stone-400 focus:border-stone-500 focus:ring-2 focus:ring-stone-200 disabled:cursor-wait disabled:opacity-70 dark:border-white/20 dark:bg-stone-900 dark:text-stone-100 dark:hover:border-white/35 dark:focus:border-stone-300 dark:focus:ring-white/10"
+            value={status}
+            disabled={statusSaving}
+            onChange={(event) => {
+              onStatusChange(entry, event.target.value as ReadingStatus);
+            }}
+            aria-label={`Reading status for ${entry.title}`}
+          >
+            <option value="to_read">To read</option>
+            <option value="reading">Reading</option>
+            <option value="done">Done</option>
+          </select>
         </div>
       </div>
       {notesOpen ? (
@@ -1108,7 +1036,7 @@ function ReadingDashboardListItem({
   );
 }
 
-function ReadingDashboardRows({ entries, onOpen, onToggleFavorite, onStatusChange, onSaveNotes, onSetHistoryRetention, favoriteSavingIds, statusSavingIds, notesSavingIds, historyRetentionSavingIds }: { entries: Entry[]; onOpen: (entry: Entry) => void; onToggleFavorite: (entry: Entry) => void; onStatusChange: (entry: Entry, status: ReadingStatus) => void; onSaveNotes: (entry: Entry, notes: string) => Promise<void>; onSetHistoryRetention: (entry: Entry, choice: HistoryRetentionChoice) => void; favoriteSavingIds: Set<string>; statusSavingIds: Set<string>; notesSavingIds: Set<string>; historyRetentionSavingIds: Set<string> }) {
+function ReadingDashboardRows({ entries, onOpen, onToggleFavorite, onStatusChange, onSaveNotes, favoriteSavingIds, statusSavingIds, notesSavingIds }: { entries: Entry[]; onOpen: (entry: Entry) => void; onToggleFavorite: (entry: Entry) => void; onStatusChange: (entry: Entry, status: ReadingStatus) => void; onSaveNotes: (entry: Entry, notes: string) => Promise<void>; favoriteSavingIds: Set<string>; statusSavingIds: Set<string>; notesSavingIds: Set<string> }) {
   const visibleEntries = entries;
 
   return (
@@ -1125,10 +1053,8 @@ function ReadingDashboardRows({ entries, onOpen, onToggleFavorite, onStatusChang
               onToggleFavorite={() => onToggleFavorite(entry)}
               onStatusChange={onStatusChange}
               onSaveNotes={onSaveNotes}
-              onSetHistoryRetention={onSetHistoryRetention}
               statusSaving={statusSavingIds.has(entry.id) || favoriteSavingIds.has(entry.id)}
               notesSaving={notesSavingIds.has(entry.id)}
-              historyRetentionSaving={historyRetentionSavingIds.has(entry.id)}
             />
           ))}
         </ul>
@@ -1155,14 +1081,12 @@ type EntrySectionProps = {
   onSetTaskStatus: (entry: Entry, status: TaskStatus) => void;
   onSetReadingStatus: (entry: Entry, status: ReadingStatus) => void;
   onSaveReadingNotes: (entry: Entry, notes: string) => Promise<void>;
-  onSetHistoryRetention: (entry: Entry, choice: HistoryRetentionChoice) => void;
   favoriteSavingIds: Set<string>;
   entryDoneSavingIds: Set<string>;
   planSessionSavingIds: Set<string>;
   taskStatusSavingIds: Set<string>;
   readingStatusSavingIds: Set<string>;
   readingNotesSavingIds: Set<string>;
-  historyRetentionSavingIds: Set<string>;
   expandedDoneIds: Set<string>;
   onToggleDoneAction: (entryId: string) => void;
 };
@@ -1185,14 +1109,12 @@ function EntrySection({
   onSetTaskStatus,
   onSetReadingStatus,
   onSaveReadingNotes,
-  onSetHistoryRetention,
   favoriteSavingIds,
   entryDoneSavingIds,
   planSessionSavingIds,
   taskStatusSavingIds,
   readingStatusSavingIds,
   readingNotesSavingIds,
-  historyRetentionSavingIds,
   expandedDoneIds,
   onToggleDoneAction,
 }: EntrySectionProps) {
@@ -1229,7 +1151,7 @@ function EntrySection({
         <ChevronDown className={`h-3.5 w-3.5 shrink-0 text-stone-400 transition ${tone.chevron} ${purpleDarkChevron} ${collapsed ? "" : "rotate-180"}`} />
       </button>
       {collapsed ? null : isReadingSection ? (
-        <ReadingDashboardRows entries={group.entries} onOpen={onOpen} onToggleFavorite={onToggleFavorite} onStatusChange={onSetReadingStatus} onSaveNotes={onSaveReadingNotes} onSetHistoryRetention={onSetHistoryRetention} favoriteSavingIds={favoriteSavingIds} statusSavingIds={readingStatusSavingIds} notesSavingIds={readingNotesSavingIds} historyRetentionSavingIds={historyRetentionSavingIds} />
+        <ReadingDashboardRows entries={group.entries} onOpen={onOpen} onToggleFavorite={onToggleFavorite} onStatusChange={onSetReadingStatus} onSaveNotes={onSaveReadingNotes} favoriteSavingIds={favoriteSavingIds} statusSavingIds={readingStatusSavingIds} notesSavingIds={readingNotesSavingIds} />
       ) : (
         <CompactDashboardList
           entries={group.entries}
@@ -1245,12 +1167,10 @@ function EntrySection({
           onDonePriceChange={onDonePriceChange}
           onSetPlanSessionStatus={onSetPlanSessionStatus}
           onSetTaskStatus={onSetTaskStatus}
-          onSetHistoryRetention={onSetHistoryRetention}
           favoriteSavingIds={favoriteSavingIds}
           entryDoneSavingIds={entryDoneSavingIds}
           planSessionSavingIds={planSessionSavingIds}
           taskStatusSavingIds={taskStatusSavingIds}
-          historyRetentionSavingIds={historyRetentionSavingIds}
           expandedDoneIds={expandedDoneIds}
           onToggleDoneAction={onToggleDoneAction}
           accent={toneName}
@@ -1946,14 +1866,12 @@ export default function Dashboard({ searchQuery = "" }: DashboardProps) {
       onSetTaskStatus={handleSetTaskStatus}
       onSetReadingStatus={handleSetReadingStatus}
       onSaveReadingNotes={handleSaveReadingNotes}
-      onSetHistoryRetention={handleSetHistoryRetention}
       favoriteSavingIds={favoriteSavingIds}
       entryDoneSavingIds={entryDoneSavingIds}
       planSessionSavingIds={planSessionSavingIds}
       taskStatusSavingIds={taskStatusSavingIds}
       readingStatusSavingIds={readingStatusSavingIds}
       readingNotesSavingIds={readingNotesSavingIds}
-      historyRetentionSavingIds={historyRetentionSavingIds}
       expandedDoneIds={expandedDoneIds}
       onToggleDoneAction={toggleDoneAction}
     />

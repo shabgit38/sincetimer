@@ -406,6 +406,8 @@ export function getPlanMetrics(sessions: PlanSession[]) {
     missed,
     scheduled,
     completionRate: sessions.length > 0 ? Math.round((completed / sessions.length) * 100) : 0,
+    // Share of sessions done out of those due so far; null before any session is done or missed.
+    onTrackRate: completed + missed > 0 ? Math.round((completed / (completed + missed)) * 100) : null,
     nextSession,
   };
 }
