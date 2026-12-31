@@ -427,6 +427,16 @@ function getDaysSinceReading(entry: Entry) {
   return Number.isFinite(days) ? Math.max(0, days) : null;
 }
 
+function getReadingStatusChipClass(status: string) {
+  if (status === "done") {
+    return "border border-emerald-300 bg-emerald-100 text-emerald-900 dark:border-emerald-300/70 dark:bg-emerald-300 dark:text-emerald-950";
+  }
+  if (status === "reading") {
+    return "border border-sky-300 bg-sky-100 text-sky-900 dark:border-sky-300/70 dark:bg-sky-300 dark:text-sky-950";
+  }
+  return "border border-stone-300 bg-stone-100 text-stone-800 dark:border-white/20 dark:bg-white/[0.12] dark:text-stone-100";
+}
+
 function getDashboardEntryDueDate(entry: Entry, planSessionsByEntryId: Map<string, PlanSession[]>) {
   if (isPlanEntry(entry)) {
     if (entry.metadata.plan_status === "paused" || entry.metadata.plan_status === "completed") return null;
@@ -549,7 +559,6 @@ function getToneClasses(tone: string, favoriteLightTone = false) {
   }
   if (tone === "overdue") return "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-500/30 dark:bg-rose-950/30 dark:text-rose-200";
   if (tone === "today") return "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-500/30 dark:bg-amber-950/30 dark:text-amber-200";
-  if (tone === "soon") return "border-amber-100 bg-amber-50/70 text-amber-700 dark:border-amber-500/20 dark:bg-amber-950/20 dark:text-amber-200";
   return "border-stone-200 bg-stone-50 text-stone-700 dark:border-white/10 dark:bg-white/[0.04] dark:text-stone-300";
 }
 
@@ -958,12 +967,16 @@ function ReadingDashboardListItem({
       <div className="mt-2 flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
           {daysSinceReading !== null ? (
-            <span className="text-xs text-stone-600 dark:text-stone-300">
-              {daysSinceReading === 0
-                ? "Started today"
-                : `Reading for ${daysSinceReading} ${daysSinceReading === 1 ? "day" : "days"}`}
+            <span
+              className="inline-flex h-7 items-center rounded-full bg-sky-50 px-2 text-[11px] font-medium text-sky-800 dark:bg-sky-300/10 dark:text-sky-100"
+              title={`${daysSinceReading} ${daysSinceReading === 1 ? "day" : "days"} since reading`}
+            >
+              {daysSinceReading} {daysSinceReading === 1 ? "day" : "days"}
             </span>
           ) : null}
+          <span className={`inline-flex h-7 items-center rounded-full px-2 text-[11px] font-medium ${getReadingStatusChipClass(status)}`}>
+            {status === "reading" ? "Reading" : status === "done" ? "Done" : "To read"}
+          </span>
         </div>
         <div className="flex items-center gap-1.5">
           <button
@@ -984,19 +997,22 @@ function ReadingDashboardListItem({
           >
             <MessageSquarePlus className="h-4 w-4" />
           </button>
-          <select
-            className="h-8 cursor-pointer rounded-lg border border-stone-300 bg-white px-2 py-0 text-xs text-stone-700 outline-none transition hover:border-stone-400 focus:border-stone-500 focus:ring-2 focus:ring-stone-200 disabled:cursor-wait disabled:opacity-70 dark:border-white/20 dark:bg-stone-900 dark:text-stone-100 dark:hover:border-white/35 dark:focus:border-stone-300 dark:focus:ring-white/10"
-            value={status}
-            disabled={statusSaving}
-            onChange={(event) => {
-              onStatusChange(entry, event.target.value as ReadingStatus);
-            }}
-            aria-label={`Reading status for ${entry.title}`}
-          >
-            <option value="to_read">To read</option>
-            <option value="reading">Reading</option>
-            <option value="done">Done</option>
-          </select>
+          {status !== "done" ? (
+            <select
+              className="h-8 cursor-pointer rounded-lg border border-stone-300 bg-white px-2 py-0 text-xs text-stone-700 outline-none transition hover:border-stone-400 focus:border-stone-500 focus:ring-2 focus:ring-stone-200 disabled:cursor-wait disabled:opacity-70 dark:border-white/20 dark:bg-stone-900 dark:text-stone-100 dark:hover:border-white/35 dark:focus:border-stone-300 dark:focus:ring-white/10"
+              value=""
+              disabled={statusSaving}
+              onChange={(event) => {
+                if (event.target.value) onStatusChange(entry, event.target.value as ReadingStatus);
+              }}
+              aria-label={`Update reading status for ${entry.title}`}
+            >
+              <option value="" disabled>Update status</option>
+              <option value="to_read">To read</option>
+              <option value="reading">Reading</option>
+              <option value="done">Done</option>
+            </select>
+          ) : null}
         </div>
       </div>
       {notesOpen ? (

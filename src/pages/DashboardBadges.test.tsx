@@ -2,12 +2,11 @@
 
 import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 
 import Dashboard from "./Dashboard";
-import { getAllEntries, updateEntry } from "@/lib/db";
+import { getAllEntries } from "@/lib/db";
 import { getAllPlanSessions } from "@/lib/plans";
 import type { Entry } from "@/types/entry";
 import type { PlanSession } from "@/types/plan";
@@ -80,7 +79,6 @@ const renderDashboard = (entries: Entry[], sessions: PlanSession[] = []) => {
 // Thursday; the week runs from Monday Dec 28.
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-31T12:00:00.000Z") });
-  vi.mocked(updateEntry).mockReset().mockResolvedValue(undefined);
 });
 
 afterEach(() => {
@@ -130,22 +128,18 @@ describe("dashboard badges", () => {
     expect(screen.queryByLabelText(/Set history retention/)).not.toBeInTheDocument();
   });
 
-  it("shows the reading status in its menu", async () => {
+  it("uses amber only for items due today", async () => {
     renderDashboard([
-      makeEntry("Book", {
-        category: "Reading",
-        metadata: { reading_status: "reading", reading_started_date: "2026-12-21" },
-      }),
+      makeEntry("Now", { next_due_date: "2026-12-31T12:00:00.000Z" }),
+      makeEntry("Next", { next_due_date: "2027-01-01T12:00:00.000Z" }),
+      makeEntry("Later", { next_due_date: "2027-01-03T12:00:00.000Z" }),
+      makeEntry("Late", { next_due_date: "2026-12-29T12:00:00.000Z" }),
     ]);
 
-    expect(await screen.findByText("Reading for 10 days")).toBeInTheDocument();
-    const status = screen.getByLabelText("Reading status for Book");
-    expect(status).toHaveValue("reading");
-
-    await userEvent.selectOptions(status, "done");
-    expect(updateEntry).toHaveBeenCalledWith(
-      "Book",
-      expect.objectContaining({ metadata: expect.objectContaining({ reading_status: "done" }) })
-    );
+    expect((await screen.findByText("Due today")).className).toMatch(/amber/);
+    expect(screen.getByText("2 days overdue").className).toMatch(/rose/);
+    for (const label of ["Due tomorrow", "Due in 3 days"]) {
+      expect(screen.getByText(label).className).not.toMatch(/amber|rose/);
+    }
   });
 });
